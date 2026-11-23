@@ -1,5 +1,5 @@
 # =============================================================
-#  X-Launcher — ~/.config/openbox/environment  (v3.3.17-Mars)
+#  X-Launcher — ~/.config/openbox/environment  (v4.0.41-Jupiter)
 #
 #  Letto da openbox-session all'avvio della sessione "Shell": le variabili
 #  arrivano ad autostart, kiosk-launch.sh, tray.py, spaces.py e overlay.py.
@@ -110,6 +110,18 @@ export X_LAUNCHER_SPACE_BG=1
 
 # Cartella delle immagini di sfondo (default: ~/.local/share/x-launcher/covers).
 # export X_LAUNCHER_COVERS_DIR="$HOME/.local/share/x-launcher/covers"
+
+
+# ---------- Precaricamento dei giochi (prewarm.py, da v4.0.41-Jupiter) ----------
+
+# Demone che impara cosa legge ogni gioco all'avvio e lo precarica a disco libero.
+# Si accende e si spegne dal Gestore dei Processi (spento: continua solo ad apprendere).
+# 0 = spento del tutto, apprendimento compreso.
+export X_LAUNCHER_PREWARM=1
+
+# Budget di memoria del precarico in MiB (default: 25% della RAM, massimo 6144,
+# mai oltre la memoria libera meno 2 GiB).
+# export X_LAUNCHER_PREWARM_BUDGET_MB=4096
 
 
 # ---------- Percorsi alternativi (solo sviluppo) ----------

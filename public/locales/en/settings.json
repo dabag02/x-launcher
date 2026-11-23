@@ -102,7 +102,22 @@
       "installError": "Error during installation.",
       "uninstallStarting": "⏳ Starting uninstall...",
       "uninstallError": "Error during uninstall."
-    }
+    },
+    "toolsGroupCompat": "Compatibility and runners",
+    "toolsGroupPerf": "Performance",
+    "toolsGroupEmu": "Emulators",
+    "toolsGroupArchive": "Archives",
+    "toolsGroupMedia": "Multimedia",
+    "toolsSummary": "{{present}} of {{total}} found",
+    "toolsCoreMissing_one": "{{count}} essential missing: setup-linux.sh",
+    "toolsCoreMissing_other": "{{count}} essentials missing: setup-linux.sh",
+    "toolsCoreMissingOne": "Essential · missing",
+    "toolsFfmpegOk": "clips, thumbnails, slideshows",
+    "toolsFfmpegMissing": "missing filters {{filters}}",
+    "toolsImagemagick": "screenshots and thumbnails",
+    "toolsGsr": "game screenshots and clips",
+    "toolsXdg": "Music folder",
+    "toolsXdgMissing": "recommended: Music folder"
   },
   "plugins": {
     "intro": "Enable or disable store plugins. Installed games stay visible even with the plugin disabled, but DRM titles won't be launchable.",

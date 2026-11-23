@@ -174,6 +174,11 @@ pkg_name() {
     arch:imagemagick)       echo "imagemagick" ;;
     debian:imagemagick)     echo "imagemagick" ;;
     fedora:imagemagick)     echo "ImageMagick" ;;
+    # v3.4.27-Mars — presentazioni: cartella Musica dell'utente (xdg-user-dir MUSIC), anche in italiano
+    # «Musica»; senza, il demone prova ~/.config/user-dirs.dirs, ~/Musica e ~/Music
+    arch:xdg-user-dirs)     echo "xdg-user-dirs" ;;
+    debian:xdg-user-dirs)   echo "xdg-user-dirs" ;;
+    fedora:xdg-user-dirs)   echo "xdg-user-dirs" ;;
   esac
 }
 
@@ -183,13 +188,14 @@ pkg_name() {
 echo ""
 info "Dipendenze FONDAMENTALI (Wine/winetricks, RetroArch, ScummVM,"
 info "DOSBox Staging, lgogdownloader, unzip/7zip, Python+pip, pciutils,"
-info "gpu-screen-recorder, ffmpeg, ImageMagick per screenshot, clip e Multimedia):"
+info "gpu-screen-recorder, ffmpeg, ImageMagick per screenshot, clip, presentazioni e Multimedia,"
+info "xdg-user-dirs per la cartella Musica delle presentazioni):"
 echo ""
 
 read -p "Installare ora le dipendenze fondamentali mancanti? [S/n] " -n 1 -r REPLY
 echo ""
 if [[ ! $REPLY =~ ^[Nn]$ ]]; then
-  FONDAMENTALI="wine winetricks retroarch scummvm dosbox lgogdownloader unzip p7zip python git pciutils gpu-screen-recorder ffmpeg imagemagick"
+  FONDAMENTALI="wine winetricks retroarch scummvm dosbox lgogdownloader unzip p7zip python git pciutils gpu-screen-recorder ffmpeg imagemagick xdg-user-dirs"
   TO_INSTALL=""
   for logical in $FONDAMENTALI; do
     real=$(pkg_name "$logical")
@@ -201,6 +207,7 @@ if [[ ! $REPLY =~ ^[Nn]$ ]]; then
       p7zip)  bin="7z" ;;
       python) bin="python3" ;;
       imagemagick) bin="magick" ;;   # ImageMagick 7; il 6 (Debian) ha solo «convert», controllato sotto
+      xdg-user-dirs) bin="xdg-user-dir" ;;
       *)      bin="$logical" ;;
     esac
     if command -v "$bin" &>/dev/null || { [ "$logical" = imagemagick ] && command -v convert &>/dev/null; }; then

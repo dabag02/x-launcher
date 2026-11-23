@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "name": {
+    "it": "Classico",
+    "en": "Classic"
+  },
+  "description": {
+    "it": "Dissolvenze, zoom lento, titolo centrato",
+    "en": "Crossfades, slow zoom, centred title"
+  },
+  "transitions": [
+    "fade"
+  ],
+  "transitionS": 0.8,
+  "motion": "zoom",
+  "zoom": 0.06,
+  "look": {
+    "saturation": 1,
+    "brightness": 0,
+    "warmth": 0,
+    "letterbox": false
+  },
+  "title": {
+    "layout": "center",
+    "font": "NotoSans-BlackItalic.ttf",
+    "subFont": "NotoSans-Regular.ttf",
+    "color": "#ffffff",
+    "subColor": "#ffffff",
+    "blur": 24,
+    "darken": -0.25,
+    "shadow": true
+  },
+  "fadeOutS": 1.0,
+  "music": "walking_to_the_park_at_3_a.m.mp3",
+  "credits": {
+    "it": "Dall'album Indigo Dreams (2019) by Purple Cat",
+    "en": "From the album Indigo Dreams (2019) by Purple Cat"
+  }
+}

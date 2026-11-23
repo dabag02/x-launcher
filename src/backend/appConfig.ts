@@ -96,6 +96,9 @@ export interface AppConfig {
   avatarUrl: string | null;
   // v3.1.7-dev.1 — tema della Dashboard, letto anche da overlay.py. Prima solo in localStorage.
   theme: string;
+  // v3.4.32-dev.8 — precaricamento dei giochi (prewarm.py). Interruttore nel Gestore dei Processi.
+  // Spento: prewarm.py smette di precaricare ma continua a imparare in silenzio. Default acceso.
+  prewarm: boolean;
 }
 
 const DEFAULTS: AppConfig = {
@@ -105,6 +108,7 @@ const DEFAULTS: AppConfig = {
   avatarUrl: null,
   gamescopeResolution: 'QHD',
   theme: 'dark',
+  prewarm: true,
 };
 
 function parseConfFile(raw: string): Partial<AppConfig> {
@@ -131,6 +135,11 @@ function parseConfFile(raw: string): Partial<AppConfig> {
     }
     if (key === 'theme' && isValidThemeId(val)) {
       out.theme = val;
+    }
+    if (key === 'prewarm') {
+      const v = val.toLowerCase();
+      if (v === 'on' || v === 'true' || v === '1') out.prewarm = true;
+      else if (v === 'off' || v === 'false' || v === '0') out.prewarm = false;
     }
   }
   return out;
@@ -193,6 +202,11 @@ export function writeAppConfig(partial: Partial<AppConfig>): AppConfig {
     partial = { ...partial };
     delete partial.theme;
   }
+  // v3.4.32-dev.8 — prewarm accettato solo come booleano (corpo della PATCH non validato a monte).
+  if (partial.prewarm !== undefined && typeof partial.prewarm !== 'boolean') {
+    partial = { ...partial };
+    delete partial.prewarm;
+  }
   // Riga `theme=` solo se il tema è già nel file o arriva ora: scrivere un'altra preferenza non
   // deve far risultare "scelto" il tema di default (vedi hasThemeBeenSet()).
   const writeTheme = partial.theme !== undefined || hasThemeBeenSet();
@@ -210,6 +224,7 @@ export function writeAppConfig(partial: Partial<AppConfig>): AppConfig {
     `avatarUrl=${next.avatarUrl ?? ''}`,
     `gamescopeResolution=${next.gamescopeResolution}`,
     ...(writeTheme ? [`theme=${next.theme}`] : []),
+    `prewarm=${next.prewarm ? 'on' : 'off'}`,
     '',
   ].join('\n');
   writeFileSync(CONFIG_PATH, body, 'utf-8');

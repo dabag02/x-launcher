@@ -39,6 +39,7 @@ export interface ShareItem {
   duration?: number;    // s
   shared?: { provider: string; providerName: string; url?: string; at: number }[];   // condivisioni precedenti
   source: ShareSource;
+  credits?: string;     // v3.3.18-dev.6 — crediti del brano (presentazioni): proposti nel testo del post
 }
 
 export interface ShareProviderInfo {
@@ -211,6 +212,8 @@ export const ShareDialog = forwardRef<ShareDialogHandle, {
 
   const goCompose = (p: ShareProviderInfo) => {
     setTitle(prev => prev || defaultTitle(p));
+    // v3.3.18-dev.6 — presentazione col brano di un template: i crediti già nel testo (si possono modificare)
+    if (item.credits) setText(prev => prev || Array.from(t('shareMusicCredits', { credits: item.credits })).slice(0, p.textMax).join(''));
     setStep({ step: 'compose', provider: p });
     focusLater('share-f-text');
   };

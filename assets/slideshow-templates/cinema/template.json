@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "name": {
+    "it": "Cinema",
+    "en": "Cinema"
+  },
+  "description": {
+    "it": "Bande 2.39:1, colori caldi, dissolvenze al nero",
+    "en": "2.39:1 bars, warm colours, fades through black"
+  },
+  "transitions": [
+    "fadeblack"
+  ],
+  "transitionS": 1.2,
+  "motion": "zoom",
+  "zoom": 0.04,
+  "look": {
+    "saturation": 0.8,
+    "brightness": -0.02,
+    "warmth": 0.08,
+    "letterbox": true
+  },
+  "title": {
+    "layout": "cinema",
+    "font": "NotoSans-LightItalic.ttf",
+    "subFont": "NotoSans-Regular.ttf",
+    "color": "#f5e6c8",
+    "subColor": "#ffffff",
+    "blur": 6,
+    "darken": -0.35,
+    "shadow": true
+  },
+  "fadeOutS": 1.5,
+  "music": "roaming_the_desert_with_brendan_fraser.mp3",
+  "credits": {
+    "it": "Musica di OceanKing",
+    "en": "Music by OceanKing"
+  }
+}

@@ -10,5 +10,16 @@
   "kindSteam": "Steam (spazio 3)",
   "kindDashboard": "Dashboard",
   "protected": "Protetta",
-  "protectedHint": "La Dashboard non si può terminare da qui"
+  "protectedHint": "La Dashboard non si può terminare da qui",
+  "prewarmTitle": "Precaricamento giochi",
+  "prewarmHint": "Prepara in memoria i giochi che usi di più, quando il disco è libero. Spento: continua solo ad apprendere",
+  "prewarmWaiting": "In attesa che il disco sia libero",
+  "prewarmWarming": "Prepara {{game}}: {{percent}}%",
+  "prewarmWarmingNoGame": "In preparazione: {{percent}}%",
+  "prewarmPaused": "In pausa: gioco in corso",
+  "prewarmReady": "Pronti: {{games}}",
+  "prewarmNothing": "Nessun gioco ancora appreso",
+  "prewarmNotRunning": "Servizio non avviato",
+  "prewarmError": "Errore: vedi prewarm.log",
+  "prewarmLearning": "Sta imparando: {{games}}"
 }

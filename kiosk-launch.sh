@@ -349,6 +349,24 @@ else
   echo "[KIOSK] Systray non configurato (venv .venv-tray assente) — skip."
 fi
 
+# --- v3.4.32-dev.4 — demone del precaricamento dei giochi (prewarm.py, CHANGELOG-22). A ogni lancio di
+# un gioco annota quali pezzi di file servono per arrivare al menu (manifest in ~/.local/share/x-launcher/
+# prewarm/); v3.4.32-dev.5: 60 s dopo l'avvio, e dopo ogni gioco, precarica i giochi più probabili.
+# Python di sistema, solo libreria standard: non serve
+# un venv. Priorità minima di CPU e di I/O (idle, rispettata da BFQ). Un solo demone per sessione: con
+# --local-server accanto alla stabile parte quello della copia avviata per prima che lo contiene.
+# Spegnerlo: X_LAUNCHER_PREWARM=0 (es. in ~/.config/openbox/environment). Stato: python3 prewarm.py --status
+if [ -f "$PROJECT_DIR/prewarm.py" ] && command -v python3 &>/dev/null; then
+  if ! pgrep -u "$(id -u)" -f "/prewarm.py" &>/dev/null; then
+    PREWARM_LOG="${XDG_DATA_HOME:-$HOME/.local/share}/x-launcher/prewarm.log"
+    mkdir -p "$(dirname "$PREWARM_LOG")"
+    python3 -I "$PROJECT_DIR/prewarm.py" >"$PREWARM_LOG" 2>&1 &
+    echo "[KIOSK] Precaricamento giochi avviato (PID $!). Log: $PREWARM_LOG"
+  else
+    echo "[KIOSK] Precaricamento giochi già attivo — skip."
+  fi
+fi
+
 # --- v3.2.6-dev.4 — Steam in background nella sessione Openbox (spento di default). Con
 # X_LAUNCHER_STEAM_PRESTART=1 (es. in ~/.config/openbox/environment) il demone apre Steam Big Picture
 # dentro gamescope nello spazio 3, senza passarci; spaces.py lo congela appena Big Picture e' pronta.

@@ -7,7 +7,9 @@ import { compatibilityManager } from './src/backend/compatibilityManager';
 import { downloadManager, resolveDownloadsDir } from './src/backend/downloadManager';
 import { writeLog, LOG_PATH_EXPORT } from './src/backend/logger';
 import { notificationEngine } from './src/backend/notificationEngine';
-import { ingestScreenshot, announceClip, mediaLibrary, resolveSavedMedia, resolveTmpClip, mediaThumb, saveTmpClip, deleteMedia, describeShareSource, markShared } from './src/backend/mediaLibrary';
+import { startSlideshow, slideshowStatus, cancelSlideshow, listMusic, resolveMusic, templatePreview } from './src/backend/slideshow';
+import { listTemplates, getTemplate, duplicateTemplate, renameTemplate, deleteTemplate } from './src/backend/slideshowTemplates';
+import { ingestScreenshot, announceClip, mediaLibrary, resolveSavedMedia, resolveTmpClip, mediaThumb, saveTmpClip, trimSavedClip, ensureClipDims, deleteMedia, describeShareSource, markShared } from './src/backend/mediaLibrary';
 import { watermarkText, cleanShareTmp } from './src/backend/share/watermark';
 import { listShareProviders, getShareProvider, startShareLogin, getLoginState, cancelShareLogin, logoutShareProvider, startShareUpload, getShareJob, activeShareJob, cancelShareUpload, retryShareUpload, type ShareUploadHooks } from './src/backend/share/registry';
 import { knowledgeBase } from './src/backend/knowledgeBase';
@@ -1091,6 +1093,41 @@ async function startServer() {
     res.json(active);
   });
 
+  // v3.4.32-dev.8 — riga di stato del precaricamento (prewarm.py) nel Gestore dei Processi. Si legge
+  // lo stato scritto dal demone; gli id dei giochi lì sono quelli degli scope (caratteri non sicuri → '-')
+  // e vengono riportati ai titoli del database. Con l'interruttore spento non si restituisce alcuno stato.
+  app.get("/api/prewarm/status", (_req, res) => {
+    const enabled = readAppConfig().prewarm;
+    if (!enabled) { res.json({ enabled: false }); return; }
+    let state: any = null;
+    try {
+      state = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'prewarm', 'state.json'), 'utf-8'));
+    } catch { /* demone mai partito */ }
+    const pid = Number(state?.pid);
+    let running = false;
+    if (Number.isInteger(pid) && pid > 0) {
+      try { running = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf-8').includes('prewarm.py'); } catch { running = false; }
+    }
+    const titles = new Map<string, string>();
+    for (const g of gameManager.getGames() as any[]) {
+      if (g && typeof g.id === 'string') titles.set(g.id.replace(/[^A-Za-z0-9_.-]/g, '-'), String(g.title ?? g.id));
+    }
+    const title = (id: unknown) => (typeof id === 'string' ? (titles.get(id) ?? id) : null);
+    const warm = state?.warm ?? {};
+    const total = Number(warm.total_mib) || 0;
+    const done = Number(warm.done_mib) || 0;
+    res.json({
+      enabled: true,
+      running,
+      status: running ? String(warm.status ?? 'waiting') : 'not-running',
+      game: title(warm.game),
+      ready: Array.isArray(warm.ready) ? warm.ready.map(title).filter(Boolean) : [],
+      percent: total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0,
+      learning: running && state?.learning && typeof state.learning === 'object'
+        ? Object.keys(state.learning).map(title).filter(Boolean) : [],
+    });
+  });
+
   // Kill dalla UI: un launcher condiviso lanciato standalone dalla
   // propria card passa da closeSharedLauncher() (wineserver -k, già
   // testato per una sessione Wine) — non un SIGKILL generico da cgroup.
@@ -1404,7 +1441,9 @@ async function startServer() {
       if (err && !res.headersSent) res.status(404).end();
     });
   };
-  app.get('/api/media/library', (_req, res) => {
+  app.get('/api/media/library', async (_req, res) => {
+    // v3.4.28-dev.3 — risoluzione e durata delle clip salvate: ffprobe sulle nuove prima dell'elenco (poi in cache)
+    try { await ensureClipDims(); } catch { /* elenco anche senza */ }
     try { res.json({ success: true, ...mediaLibrary() }); }
     catch (err) { res.status(500).json({ success: false, message: err instanceof Error ? err.message : String(err) }); }
   });
@@ -1423,10 +1462,84 @@ async function startServer() {
     sendMedia(res, src ? await mediaThumb(src) : null, 'no-store');
   });
   app.post('/api/media/clip/save', (req, res) => {
-    const { file, quality } = req.body ?? {};
-    const result = saveTmpClip(file, quality, notifyMediaUpdated);
+    const { file, quality, trim } = req.body ?? {};
+    const result = saveTmpClip(file, quality, trim, notifyMediaUpdated);
     if (!result.success) writeLog('warning', `[MEDIA] Clip save refused: ${result.message}`);
+    else notifyMediaUpdated();
     res.status(result.success ? 200 : 400).json(result);
+  });
+  // v3.3.18-dev.2 — POST /api/media/clip/trim { folder, name, trim: { start, length } } — salva un tratto di
+  // una clip già salvata come clip nuova (nome progressivo, l'originale resta). Lavoro in background.
+  app.post('/api/media/clip/trim', (req, res) => {
+    const result = trimSavedClip(req.body ?? {}, notifyMediaUpdated);
+    if (!result.success) writeLog('warning', `[MEDIA] Clip trim refused: ${result.message}`);
+    else notifyMediaUpdated();
+    res.status(result.success ? 200 : 400).json(result);
+  });
+  // v3.3.18-dev.3 — presentazioni automatiche degli screenshot (src/backend/slideshow.ts, step 1: un
+  // template, prova dal terminale). Il risultato finisce fra le clip da rivedere.
+  //   POST   /api/media/slideshow  { folder, images[], format '16:9'|'9:16', duration 7|15|30|45, template?, title?, music?, lang? }
+  //                                (music: assente = brano del template, "" = nessuno, altrimenti relativo alla cartella Musica)
+  //                                → { success, id, plan: { included, excluded, perSlide, … }, title }
+  //   GET    /api/media/slideshow  → { success, job } (state running|done|error|cancelled, progress 0..1)
+  //   DELETE /api/media/slideshow  annulla quella in corso
+  //   GET    /api/media/music      → { success, dir, tracks[] } brani della cartella Musica (percorsi relativi)
+  app.post('/api/media/slideshow', (req, res) => {
+    const result = startSlideshow(req.body ?? {}, notifyMediaUpdated);
+    if (result.success === false) writeLog('warning', `[SLIDESHOW] Refused: ${result.message}`);
+    res.status(result.success ? 200 : 400).json(result);
+  });
+  app.get('/api/media/slideshow', (_req, res) => {
+    res.json({ success: true, job: slideshowStatus() });
+  });
+  app.delete('/api/media/slideshow', (_req, res) => {
+    res.json({ success: cancelSlideshow() });
+  });
+  // v3.3.18-dev.4 — GET /api/media/slideshow/templates → { success, templates[] } (standard e personalizzati,
+  // questi ultimi con `errors` se il template.json non passa i controlli)
+  app.get('/api/media/slideshow/templates', (_req, res) => {
+    try { res.json({ success: true, templates: listTemplates() }); }
+    catch (err) { res.status(500).json({ success: false, message: err instanceof Error ? err.message : String(err) }); }
+  });
+  // v3.3.18-dev.8 — anteprima dei brani nella scelta della musica (SlideshowDialog): solo file dentro la
+  // cartella Musica (resolveMusic) o il brano di un template valido; sendFile gestisce i Range.
+  app.get('/api/media/music/file', (req, res) => {
+    sendMedia(res, resolveMusic(req.query.track), 'private, max-age=300');
+  });
+  // v3.4.28-dev.1 — step 4: anteprima della slide del titolo di un template (JPEG in cache) e gestione dei
+  // template personalizzati (duplica, rinomina, elimina; solo in ~/.local/share/x-launcher/slideshow-templates/)
+  app.get('/api/media/slideshow/templates/:id/preview', async (req, res) => {
+    try {
+      const r = await templatePreview({ id: req.params.id, format: req.query.format, folder: req.query.folder, shot: req.query.shot, title: req.query.title, lang: req.query.lang });
+      if (r.ok === false) { res.status(r.status).json({ success: false, message: r.message }); return; }
+      sendMedia(res, r.file, 'no-cache');
+    } catch (err) { res.status(500).json({ success: false, message: err instanceof Error ? err.message : String(err) }); }
+  });
+  app.post('/api/media/slideshow/templates/:id/duplicate', (req, res) => {
+    const r = duplicateTemplate(req.params.id);
+    if (r.ok === false) { writeLog('warning', `[SLIDESHOW] Template ${req.params.id} not duplicated: ${r.message}`); res.status(400).json({ success: false, message: r.message }); return; }
+    writeLog('system', `[SLIDESHOW] Template ${req.params.id} duplicated as ${r.id}`);
+    res.json({ success: true, id: r.id });
+  });
+  app.patch('/api/media/slideshow/templates/:id', (req, res) => {
+    const r = renameTemplate(req.params.id, req.body?.name, req.body?.lang);
+    if (r.ok === false) { res.status(400).json({ success: false, message: r.message }); return; }
+    writeLog('system', `[SLIDESHOW] Template ${req.params.id} renamed`);
+    res.json({ success: true });
+  });
+  app.delete('/api/media/slideshow/templates/:id', (req, res) => {
+    const r = deleteTemplate(req.params.id);
+    if (r.ok === false) { res.status(400).json({ success: false, message: r.message }); return; }
+    writeLog('system', `[SLIDESHOW] Template ${req.params.id} deleted`);
+    res.json({ success: true });
+  });
+  app.get('/api/media/slideshow/templates/:id/music', (req, res) => {
+    const r = getTemplate(req.params.id);
+    sendMedia(res, r.ok ? r.tpl.music : null, 'private, max-age=300');
+  });
+  app.get('/api/media/music', (_req, res) => {
+    try { res.json({ success: true, ...listMusic() }); }
+    catch (err) { res.status(500).json({ success: false, message: err instanceof Error ? err.message : String(err) }); }
   });
   app.post('/api/media/delete', (req, res) => {
     const result = deleteMedia(req.body ?? {});

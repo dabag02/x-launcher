@@ -1,7 +1,7 @@
 {
   "name": "x-launcher",
   "private": true,
-  "version": "3.3.18-dev.1",
+  "version": "4.0.41-Jupiter",
   "allowScripts": {
     "better-sqlite3@11.10.0": true,
     "esbuild@0.28.0": true,

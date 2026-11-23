@@ -113,7 +113,7 @@ export type EngineEvent =
   // v3.2.29-dev.6 — clip chiusa nella cache temporanea: una notifica per gioco, col numero di clip in attesa
   | { type: 'media-clip';         gameId: string; gameTitle: string; count: number }
   // v3.2.29-dev.7 — esito del salvataggio di una clip temporanea dalla sezione Multimedia
-  | { type: 'media-clip-saved';   gameId: string; gameTitle: string; ok: boolean; quality: string; error?: string }
+  | { type: 'media-clip-saved';   gameId: string; gameTitle: string; ok: boolean; quality: string; error?: string; slideshow?: boolean }  // v3.4.28-dev.1 — slideshow: presentazione salvata
   // v3.2.29-dev.13 — esito di una condivisione (src/backend/share/registry.ts)
   | { type: 'share-result'; gameId: string; gameTitle: string; ok: boolean; provider: string; providerName: string;
       jobId: string; url?: string; code?: string; isPrivate: boolean };
@@ -520,10 +520,14 @@ class NotificationEngine {
       case 'media-clip-saved':
         return {
           id: this.mkId(), type: event.ok ? 'success' : 'error', status: 'pending',
-          title: event.ok
+          title: event.slideshow
+            ? (lang === 'en' ? `Slideshow ready — ${event.gameTitle}` : `Presentazione pronta — ${event.gameTitle}`)
+            : event.ok
             ? (lang === 'en' ? `Clip saved — ${event.gameTitle}` : `Clip salvata — ${event.gameTitle}`)
             : (lang === 'en' ? `Clip not saved — ${event.gameTitle}` : `Clip non salvata — ${event.gameTitle}`),
-          body: event.ok
+          body: event.ok && event.slideshow
+            ? (lang === 'en' ? `Saved among the game's clips (${event.quality}).` : `Salvata fra le clip del gioco (${event.quality}).`)
+            : event.ok
             ? (lang === 'en' ? `Saved in the game's Clip folder (${event.quality === 'native' ? 'native resolution' : event.quality}).`
                              : `Salvata nella cartella Clip del gioco (${event.quality === 'native' ? 'risoluzione nativa' : event.quality}).`)
             : (event.error || (lang === 'en' ? 'Conversion failed.' : 'Conversione non riuscita.')),

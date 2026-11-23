@@ -97,6 +97,12 @@
 #  primo avvio con permessi 0600: l'installer non la tocca e non deve farlo.
 #  (dalla cartella della versione stabile).
 #
+#  v4.0.41-Jupiter — lancio a freddo dei giochi Wine/Proton più veloce: regola udev per lo
+#  scheduler BFQ sui dischi rotativi (setup_io_scheduler, nota durante l'installazione;
+#  --no-bfq per non installarla, tolta anche da --uninstall) e controllo di prewarm.py,
+#  il demone del precaricamento avviato da kiosk-launch.sh (solo avviso). --devel e
+#  --relink-openbox invariati.
+#
 #  Uso:
 #    sudo ./install.sh                    # installa/aggiorna /opt/x-launcher
 #    sudo ./install.sh --relink-openbox   # idem, e riporta a /opt anche i symlink
@@ -106,6 +112,8 @@
 #                                         # script, symlink e sessioni a QUESTA cartella
 #                                         # (non combinabile con --relink-openbox)
 #    sudo ./install.sh --no-openbox       # idem, senza toccare ~/.config dell'utente
+#    sudo ./install.sh --no-bfq           # idem, senza lo scheduler BFQ per i dischi
+#                                         # meccanici (e toglie la regola se c'era)
 #    sudo ./install.sh --uninstall        # rimuove /opt/x-launcher e i link
 # =============================================================
 set -e
@@ -132,17 +140,22 @@ PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # (v2.7.1-Mercury: accetta anche freeze on|off|status e thaw [scope];
 #  v3.0.1-Mars: anche overlay on|off|open|close|status|key K)
 SPACES_CTL_LINK="/usr/local/bin/x-launcher-spaces"
+# v3.4.32-dev.3 — scheduler BFQ per i dischi meccanici (precaricamento dei giochi, CHANGELOG-22).
+IOSCHED_RULE="/etc/udev/rules.d/60-x-launcher-iosched.rules"
+IOSCHED_MODLOAD="/etc/modules-load.d/x-launcher-bfq.conf"
 
 UNINSTALL=0
 RELINK_OPENBOX=0
 SKIP_OPENBOX=0
 DEVEL=0
+SKIP_BFQ=0
 for _arg in "$@"; do
   case "$_arg" in
     --uninstall) UNINSTALL=1 ;;
     --relink-openbox) RELINK_OPENBOX=1 ;;
     --no-openbox) SKIP_OPENBOX=1 ;;
     --devel) DEVEL=1 ;;
+    --no-bfq) SKIP_BFQ=1 ;;
     -h|--help) sed -n '/^#  Uso:/,/^# =====/p' "$0"; exit 0 ;;
     *) echo "[INSTALL] Opzione sconosciuta: $_arg (usa --help)"; exit 2 ;;
   esac
@@ -322,6 +335,16 @@ setup_openbox_session() {
     command -v "$t" &>/dev/null || mmissing="$mmissing $t"
   done
   command -v magick &>/dev/null || command -v convert &>/dev/null || mmissing="$mmissing magick"
+  # v3.4.27-Mars — presentazioni: filtri di ffmpeg usati dal generatore e cartella Musica (solo avvisi)
+  if command -v ffmpeg &>/dev/null; then
+    local ff fmiss=""
+    ff="$(ffmpeg -hide_banner -filters 2>/dev/null)"
+    for t in xfade zoompan drawtext gblur; do
+      printf '%s\n' "$ff" | grep -qE "^ [^ ]+ +${t} " || fmiss="$fmiss $t"
+    done
+    [ -z "$fmiss" ] || echo "[INSTALL]   ⚠ ffmpeg senza i filtri delle presentazioni:${fmiss} (drawtext richiede ffmpeg con libfreetype; xfade da ffmpeg 4.3)"
+  fi
+  command -v xdg-user-dir &>/dev/null || echo "[INSTALL]   ℹ xdg-user-dir assente (pacchetto xdg-user-dirs): le presentazioni cercano la musica in ~/.config/user-dirs.dirs, ~/Musica o ~/Music"
   if [ -n "$mmissing" ]; then
     echo "[INSTALL]   ⚠ Mancano per screenshot, clip e Multimedia:${mmissing}"
     echo "[INSTALL]     Arch:   sudo pacman -S gpu-screen-recorder ffmpeg imagemagick"
@@ -341,6 +364,14 @@ setup_openbox_session() {
     fi
   else
     echo "[INSTALL]   ⚠ ${LINK_DIR}/overlay.py assente: nessun overlay degli spazi (cambio diretto)."
+  fi
+  # v4.0.41-Jupiter — precaricamento dei giochi: prewarm.py gira col python3 di sistema (solo libreria standard).
+  if [ ! -f "$LINK_DIR/prewarm.py" ]; then
+    echo "[INSTALL]   ⚠ ${LINK_DIR}/prewarm.py assente: nessun precaricamento dei giochi."
+  elif ! command -v python3 &>/dev/null; then
+    echo "[INSTALL]   ⚠ python3 assente: il precaricamento dei giochi (prewarm.py) non partirà."
+  else
+    echo "[INSTALL]   precaricamento dei giochi: pronto (prewarm.py, interruttore nel Gestore dei Processi)"
   fi
 }
 
@@ -364,6 +395,60 @@ cleanup_openbox_session() {
   done
 }
 
+# -------------------------------------------------------------
+# v3.4.32-dev.3 — scheduler BFQ per i dischi meccanici (CHANGELOG-22).
+#
+# Il precaricamento dei giochi legge in anticipo dal disco i pezzi di file che servono al
+# lancio, con priorità di I/O minima (classe "idle") per non rallentare la Dashboard. Linux
+# rispetta quella priorità SOLO con lo scheduler BFQ: con mq-deadline (il predefinito per i
+# dischi rotativi) viene ignorata. La regola udev mette BFQ su tutti i dischi rotativi
+# (ATTR{queue/rotational}=="1"), compreso quello di sistema se è un HDD; SSD e NVMe non cambiano.
+# Il modulo bfq viene caricato a ogni avvio (modules-load.d) perché la regola possa applicarsi.
+# --no-bfq non la installa e toglie quella eventualmente già presente; --uninstall la toglie.
+# Togliendola, lo scheduler torna al predefinito al riavvio successivo.
+# -------------------------------------------------------------
+setup_io_scheduler() {
+  echo ""
+  echo "[INSTALL] Scheduler dei dischi meccanici: BFQ"
+  echo "[INSTALL]   Il precaricamento dei giochi legge in anticipo dal disco i file che servono al lancio, con la"
+  echo "[INSTALL]   priorità più bassa, così non rallenta la Dashboard. Linux rispetta quella priorità solo con lo"
+  echo "[INSTALL]   scheduler BFQ, che sui dischi meccanici in genere migliora anche la reattività del sistema."
+  echo "[INSTALL]   Vale per TUTTI i dischi rotativi (HDD), compreso quello di sistema; SSD e NVMe non cambiano."
+  echo "[INSTALL]   File: ${IOSCHED_RULE} e ${IOSCHED_MODLOAD}"
+  echo "[INSTALL]   Per non usarlo: sudo ./install.sh --no-bfq (toglie anche la regola già installata)."
+  cat > "$IOSCHED_RULE" <<'RULE'
+# X-Launcher (install.sh) — scheduler BFQ per i dischi rotativi: serve al precaricamento dei giochi,
+# che legge con priorità di I/O "idle" (rispettata solo da BFQ). Per toglierlo: sudo ./install.sh --no-bfq
+ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ATTR{queue/rotational}=="1", ATTR{queue/scheduler}="bfq"
+RULE
+  chmod 644 "$IOSCHED_RULE"
+  echo "bfq" > "$IOSCHED_MODLOAD"
+  chmod 644 "$IOSCHED_MODLOAD"
+  modprobe bfq 2>/dev/null || true
+  udevadm control --reload-rules 2>/dev/null || true
+  udevadm trigger --subsystem-match=block --action=change 2>/dev/null || true
+  udevadm settle 2>/dev/null || true
+  local d found=0
+  for d in /sys/block/*; do
+    [ -r "$d/queue/rotational" ] && [ "$(cat "$d/queue/rotational")" = 1 ] || continue
+    found=1
+    if grep -q '\[bfq\]' "$d/queue/scheduler" 2>/dev/null; then
+      echo "[INSTALL]   $(basename "$d"): $(cat "$d/queue/scheduler")  ✓"
+    else
+      echo "[INSTALL]   ⚠ $(basename "$d"): $(cat "$d/queue/scheduler" 2>/dev/null) — BFQ non attivo (si applicherà al prossimo avvio; se 'bfq' non compare nell'elenco, il kernel non lo offre)"
+    fi
+  done
+  [ "$found" = 1 ] || echo "[INSTALL]   Nessun disco rotativo collegato adesso: la regola si applicherà quando ce ne sarà uno."
+}
+
+remove_io_scheduler() {
+  if [ -f "$IOSCHED_RULE" ] || [ -f "$IOSCHED_MODLOAD" ]; then
+    rm -f "$IOSCHED_RULE" "$IOSCHED_MODLOAD"
+    udevadm control --reload-rules 2>/dev/null || true
+    echo "[INSTALL] Regola dello scheduler BFQ rimossa: i dischi tornano allo scheduler predefinito al prossimo riavvio."
+  fi
+}
+
 if [ "$EUID" -ne 0 ]; then
   echo "[INSTALL] Questo script richiede sudo (scrive in /opt, /usr/local/bin, /usr/share/wayland-sessions)."
   echo "[INSTALL] Riprova con: sudo ./install.sh"
@@ -380,6 +465,7 @@ if [ "$UNINSTALL" = 1 ]; then
   rm -f "$KIOSK_SESSION_FILE"
   rm -f "$XLAUNCH_DESKTOP_FILE"
   update-desktop-database /usr/share/applications 2>/dev/null || true
+  remove_io_scheduler
   echo "[INSTALL] Rimosso. Le impostazioni utente in ~/.local/share/x-launcher NON sono state toccate (sono per-utente, non riguardano l'installazione globale)."
   exit 0
 fi
@@ -400,6 +486,47 @@ if [ ! -d "$PROJECT_DIR/dist" ]; then
   exit 1
 fi
 
+# v3.4.27-Mars — brani dei template standard delle presentazioni (assets/slideshow-templates/<id>/,
+# campo "music" di template.json). Non viaggiano nel pacchetto del codice (licenze: vedi CREDITS.md):
+#  1. se un brano manca nel progetto, si cerca nella cartella Musica dell'utente (xdg-user-dir MUSIC,
+#     poi ~/Musica e ~/Music, sottocartelle comprese) un file il cui nome, ridotto a lettere e cifre,
+#     contiene quello atteso («Hero Immortal.mp3» → hero_immortal.mp3) e lo si copia nel progetto;
+#  2. rsync non cancella da /opt i brani già presenti (--filter 'P'), anche se il progetto non li ha;
+#  3. dopo la copia, avviso per i template rimasti senza brano (funzionano lo stesso, senza musica).
+slideshow_music_fill() {
+  local user="${SUDO_USER:-}" home mdir
+  [ -n "$user" ] && [ "$user" != root ] || return 0
+  home="$(getent passwd "$user" | cut -d: -f6)"
+  [ -d "$home" ] || return 0
+  mdir="$(sudo -u "$user" xdg-user-dir MUSIC 2>/dev/null || true)"
+  [ -n "$mdir" ] && [ "$mdir" != "$home" ] && [ -d "$mdir" ] || mdir=""
+  [ -n "$mdir" ] || { [ -d "$home/Musica" ] && mdir="$home/Musica"; } || true
+  [ -n "$mdir" ] || { [ -d "$home/Music" ] && mdir="$home/Music"; } || true
+  [ -n "$mdir" ] || return 0
+  command -v python3 &>/dev/null || return 0
+  XL_TPL_ROOT="$PROJECT_DIR/assets/slideshow-templates" XL_MUSIC_DIR="$mdir" python3 - <<'PY' | while IFS=$'\t' read -r src dst; do
+import json, os, re
+root = os.environ["XL_TPL_ROOT"]; mdir = os.environ["XL_MUSIC_DIR"]
+norm = lambda s: re.sub(r"[^a-z0-9]", "", os.path.splitext(s)[0].lower())
+files = []
+for d, subs, names in os.walk(mdir):
+    if d[len(mdir):].count(os.sep) >= 4: subs[:] = []
+    files += [os.path.join(d, n) for n in names if re.search(r"\.(mp3|ogg|oga|opus|flac|m4a|wav)$", n, re.I)]
+for tpl in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+    f = os.path.join(root, tpl, "template.json")
+    try: music = json.load(open(f)).get("music")
+    except Exception: continue
+    if not isinstance(music, str) or "/" in music or os.path.exists(os.path.join(root, tpl, music)): continue
+    want = norm(music)
+    hit = next((p for p in sorted(files) if want and want in norm(os.path.basename(p)) and os.path.splitext(p)[1].lower() == os.path.splitext(music)[1].lower()), None)
+    if hit: print(f"{hit}\t{os.path.join(root, tpl, music)}")
+PY
+    install -m 0644 -o "$user" -g "$(id -gn "$user")" "$src" "$dst" \
+      && echo "[INSTALL] Presentazioni: brano «$(basename "$src")» copiato da ${mdir#$home/} in assets/slideshow-templates/$(basename "$(dirname "$dst")")/$(basename "$dst")"
+  done
+}
+slideshow_music_fill
+
 echo "[INSTALL] Copio il progetto in ${INSTALL_DIR}..."
 # rsync preserva i permessi eseguibili degli script (.sh) e aggiorna solo i
 # file cambiati su una reinstallazione successiva, invece di un cp -r pieno
@@ -412,6 +539,9 @@ if command -v rsync &>/dev/null; then
   rsync -a --delete \
     --exclude='.git' \
     --exclude='.env' \
+    --filter='P /assets/slideshow-templates/*/*.mp3' --filter='P /assets/slideshow-templates/*/*.ogg' \
+    --filter='P /assets/slideshow-templates/*/*.opus' --filter='P /assets/slideshow-templates/*/*.flac' \
+    --filter='P /assets/slideshow-templates/*/*.m4a' --filter='P /assets/slideshow-templates/*/*.wav' \
     "$PROJECT_DIR"/ "$INSTALL_DIR"/
 else
   # Fallback se rsync non è disponibile: cp -r pieno (più lento, meno
@@ -440,6 +570,22 @@ if [ -n "$FONT_FILES_MISSING" ]; then
   echo "[INSTALL]   Noto Sans della distribuzione, su Arch noto-fonts), poi rilancia questo installer."
 else
   echo "[INSTALL] Font: Noto Sans (9 file) in ${INSTALL_DIR}/assets/fonts/"
+fi
+
+# v3.4.27-Mars — brani dei template delle presentazioni: solo avviso (i template funzionano senza musica)
+SS_MISSING=""
+for _j in "$INSTALL_DIR"/assets/slideshow-templates/*/template.json; do
+  [ -f "$_j" ] || continue
+  _m="$(sed -n 's/.*"music"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$_j" | head -1)"
+  [ -n "$_m" ] || continue
+  [ -f "$(dirname "$_j")/$_m" ] || SS_MISSING="$SS_MISSING $(basename "$(dirname "$_j")")/$_m"
+done
+if [ -n "$SS_MISSING" ]; then
+  echo "[INSTALL] ⚠ Presentazioni: template senza il loro brano (funzionano senza musica):${SS_MISSING}"
+  echo "[INSTALL]   Copia i file in ${PROJECT_DIR}/assets/slideshow-templates/<template>/ con quei nomi (fonti e licenze in CREDITS.md)"
+  echo "[INSTALL]   oppure mettili nella tua cartella Musica e rilancia: l'installer li trova da solo."
+else
+  echo "[INSTALL] Presentazioni: template standard con i loro brani"
 fi
 
 # Permessi: leggibile/eseguibile da tutti, scrivibile solo da root —
@@ -505,6 +651,14 @@ elif ! command -v xdg-mime &>/dev/null; then
 else
   echo "[INSTALL] Impossibile determinare l'utente reale (SUDO_USER non impostato) — registra manualmente con:"
   echo "[INSTALL]   xdg-mime default xlaunch-protocol.desktop x-scheme-handler/xlaunch"
+fi
+
+# v3.4.32-dev.3 — scheduler BFQ per i dischi meccanici (vedi setup_io_scheduler).
+if [ "$SKIP_BFQ" = 1 ]; then
+  echo "[INSTALL] Scheduler BFQ: non installato (--no-bfq)."
+  remove_io_scheduler
+else
+  setup_io_scheduler
 fi
 
 # v2.6.6-Mercury — cartelle e symlink della sessione Openbox "Shell" per l'utente reale.

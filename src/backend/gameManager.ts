@@ -1,5 +1,5 @@
 import { Game, Store, LogEntry, StoreType, DownloadTask, CompatibilityProfile } from '../types';
-import { readFileSync, watchFile, unwatchFile } from 'fs';
+import { readFileSync, watchFile, unwatchFile, existsSync as existsSyncFs, statSync as statSyncFs, writeFileSync as writeFileSyncFs } from 'fs';
 import { execFileSync, execSync, spawn } from 'child_process';
 import { isSafeStoreId } from './safeExec';
 import { emitLaunchPhase } from './launchPhaseTracker';
@@ -21,7 +21,7 @@ import { getThirdPartyLauncherByStoreId, getThirdPartyLauncherDefinition, THIRD_
 import { ClassicPlugin, REMASTER_PRESETS, hasRemasterPreset, writeRemasterOptions, removeRemasterOptions } from './plugins/classicPlugin';
 import { getActiveDisplayEnv } from './activeDisplay';
 import { BaseRunner } from './runners/base';
-import { WineRunner, ProtonRunner, DOSBoxRunner, RetroArchRunner, ScummVMRunner, SteamNativeRunner, WebStreamRunner, launchEpicViaLegendary, expandHome } from './runners/implementations';
+import { WineRunner, ProtonRunner, DOSBoxRunner, RetroArchRunner, ScummVMRunner, SteamNativeRunner, WebStreamRunner, launchEpicViaLegendary, expandHome, resolveProtonBin } from './runners/implementations';
 import { downloadManager, resolveGogExe, resolveRunnerWineEnv, storeDir, slugFromId } from './downloadManager';
 import { metadataManager } from './metadataManager';
 import { cacheLibraryCovers, cacheGameCovers } from './coverCache';
@@ -2384,6 +2384,30 @@ class GameManager {
    * applicabile), mai quelli grezzi del gioco.
    */
   private async reconcileWinetricksVerbs(id: string, game: Game, profile: CompatibilityProfile | undefined, runnerId: string, prefixPath: string | undefined): Promise<void> {
+    // v3.4.32-dev.1 — impronta della verifica (CHANGELOG-22). Misurato su HTPC (disco USB meccanico):
+    // i due blocchi qui sotto lanciano winetricks per ogni verb del profilo più un `list-installed`,
+    // e costano 34-41 s a freddo e 19-20 s anche con tutto in page cache, a OGNI lancio. Se dall'ultima
+    // verifica riuscita non è cambiato nulla di ciò che conta (verb del profilo, runner e build di
+    // Proton, winetricks.log della prefix, che winetricks aggiorna a ogni installazione, anche da
+    // terminale), la verifica si salta. Qualunque cambiamento la fa ripartire completa, come prima.
+    const tStart = Date.now();
+    const stampPfx = prefixPath ? resolveRunnerWineEnv(runnerId, prefixPath).winePrefixPath : '';
+    if (stampPfx && existsSyncFs(stampPfx)) {
+      const fp = this.verbsFingerprint(runnerId, stampPfx, profile?.winetricksVerbs ?? []);
+      const stamp = this.readVerbsStamp(stampPfx);
+      if (stamp && stamp.fingerprint === fp) {
+        this.addLog(`[LAUNCH] Dipendenze winetricks invariate dall'ultima verifica (${stamp.checkedAt}): controllo saltato.`, 'system');
+        return;
+      }
+      this.addLog(`[LAUNCH] Verifica completa delle dipendenze winetricks (${stamp ? 'qualcosa è cambiato dall\'ultima verifica' : 'prima verifica con impronta'}).`, 'system');
+    }
+    // Esito della verifica completa: l'impronta si scrive solo se ogni verb del profilo risulta a posto
+    // (winetricks uscito senza errori, oppure verb presente in winetricks.log) e la lettura di
+    // winetricks.log per la sincronizzazione è riuscita.
+    // Un verb che fallisce viene quindi ritentato al lancio successivo, esattamente come prima.
+    const verbsOk = new Set<string>();
+    let listInstalledOk = false;
+    let verbStepRan = false;
     if (prefixPath && profile?.winetricksVerbs && profile.winetricksVerbs.length > 0) {
       const wineEnv = resolveRunnerWineEnv(runnerId, prefixPath);
       try {
@@ -2434,10 +2458,12 @@ class GameManager {
                 timeout: 300_000,
               });
               this.addLog(`[LAUNCH] ${verb}: OK`, 'system');
+              verbsOk.add(verb);
             } catch {
               this.addLog(`[LAUNCH] ${verb}: già installato o errore ignorato`, 'system');
             }
           }
+          verbStepRan = true;
         }
       } catch {
         // winetricks non disponibile — ignora silenziosamente
@@ -2460,21 +2486,15 @@ class GameManager {
     if (prefixPath) {
       try {
         const { existsSync } = require('fs');
-        const { execFile } = require('child_process');
-        const { promisify } = require('util');
-        const execFileAsync = promisify(execFile);
         const wineEnv = resolveRunnerWineEnv(runnerId, prefixPath);
         if (existsSync(wineEnv.winePrefixPath)) {
-          await execFileAsync('which', ['winetricks']);
-          const { stdout: listOutput } = await execFileAsync('winetricks', ['list-installed'], {
-            env: {
-              ...process.env,
-              WINEPREFIX: wineEnv.winePrefixPath,
-              WINEDEBUG: '-all',
-              ...wineEnv.extraEnv,
-            },
-            timeout: 30_000,
-          });
+          // v3.4.32-dev.2 — `winetricks list-installed` non si lancia più: stampa soltanto il contenuto di
+          // <prefix>/winetricks.log (vedi Step 19d qui sotto), e su HTPC usciva con errore sulle prefix
+          // Proton in modalità wow64 (avvisi «64-bit WINEPREFIX» / «wow64 mode»), così la sincronizzazione
+          // falliva a ogni lancio. Si legge il file direttamente: stesso contenuto, nessun processo Wine.
+          // Nessun winetricks.log = nessun verb mai installato con winetricks in questa prefix.
+          const logPath = path.join(wineEnv.winePrefixPath, 'winetricks.log');
+          const listOutput: string = existsSync(logPath) ? readFileSync(logPath, 'utf8') : '';
           // v1.1.119-dev.1 — bug reale segnalato dall'utente con un
           // output DB alla mano: `winetricks list-installed` non stampa
           // solo nomi di verb — stampa anche il proprio banner di avvio
@@ -2528,10 +2548,84 @@ class GameManager {
             if (newlyFound.length > 0) this.addLog(`[LAUNCH] Rilevati verb installati manualmente, aggiunti al profilo: ${newlyFound.join(', ')}`, 'system');
             if (droppedJunk > 0) this.addLog(`[LAUNCH] Ripulite ${droppedJunk} voci non riconosciute dal profilo (banner/font di winetricks salvati per errore prima del fix).`, 'system');
           }
+          listInstalledOk = true;
         }
       } catch (err) {
-        this.addLog(`[LAUNCH] Rilevamento verb installati manualmente non riuscito (winetricks list-installed): ${err}`, 'system');
+        this.addLog(`[LAUNCH] Rilevamento verb installati manualmente non riuscito (lettura di winetricks.log): ${err}`, 'system');
       }
+    }
+
+    // v3.4.32-dev.1 — impronta dopo una verifica completa riuscita (stato DOPO la verifica: winetricks.log
+    // aggiornato dalle installazioni, profilo aggiornato dalla sincronizzazione di list-installed).
+    if (stampPfx && existsSyncFs(stampPfx) && listInstalledOk) {
+      const profileNow = db.getCompatProfile(id);
+      const verbsNow: string[] = profileNow?.winetricksVerbs ?? [];
+      const inLog = this.readWinetricksLogVerbs(stampPfx);
+      const missing = verbsNow.filter(v => !verbsOk.has(v) && !inLog.has(v));
+      const secs = ((Date.now() - tStart) / 1000).toFixed(1);
+      if (verbsNow.length > 0 && !verbStepRan) {
+        this.addLog(`[LAUNCH] Impronta winetricks non scritta: verifica dei verb non eseguita (${secs} s).`, 'system');
+      } else if (missing.length > 0) {
+        this.addLog(`[LAUNCH] Impronta winetricks non scritta: verb non confermati (${missing.join(', ')}), al prossimo lancio verifica completa (${secs} s).`, 'system');
+      } else {
+        this.writeVerbsStamp(stampPfx, this.verbsFingerprint(runnerId, stampPfx, verbsNow));
+        this.addLog(`[LAUNCH] Dipendenze winetricks verificate in ${secs} s: i prossimi lanci salteranno il controllo finché non cambiano verb, runner o winetricks.log.`, 'system');
+      }
+    }
+  }
+
+  /** v3.4.32-dev.1 — verb registrati in <prefix>/winetricks.log (una riga per verb, solo in aggiunta). */
+  private readWinetricksLogVerbs(winePrefixPath: string): Set<string> {
+    try {
+      return new Set(readFileSync(path.join(winePrefixPath, 'winetricks.log'), 'utf8')
+        .split('\n').map(l => l.trim()).filter(Boolean));
+    } catch {
+      return new Set();
+    }
+  }
+
+  /**
+   * v3.4.32-dev.1 — impronta di ciò da cui dipende l'esito della verifica winetricks: verb del profilo,
+   * runner, build di Proton (file `version`, cambia anche per "Proton - Experimental" aggiornato sul
+   * posto) e dimensione/data di winetricks.log (winetricks lo aggiorna a ogni installazione, anche fatta
+   * a mano da terminale: è così che una modifica manuale fa ripartire la verifica completa).
+   */
+  private verbsFingerprint(runnerId: string, winePrefixPath: string, verbs: string[]): string {
+    let build = '';
+    if (runnerId && runnerId !== 'Wine-Lutris') {
+      const protonBin = resolveProtonBin(runnerId);
+      if (protonBin) {
+        try { build = readFileSync(path.join(path.dirname(protonBin), 'version'), 'utf8').trim(); } catch { build = ''; }
+      }
+    }
+    let log = { size: -1, mtimeMs: -1 };
+    try {
+      const st = statSyncFs(path.join(winePrefixPath, 'winetricks.log'));
+      log = { size: st.size, mtimeMs: Math.floor(st.mtimeMs) };
+    } catch { /* nessun winetricks.log: resta -1 */ }
+    return JSON.stringify({ v: 1, runner: runnerId || '', build, verbs: [...verbs].sort(), log });
+  }
+
+  /** v3.4.32-dev.1 — file dell'impronta nella prefix: cancellarlo forza la verifica completa al lancio successivo. */
+  private verbsStampFile(winePrefixPath: string): string {
+    return path.join(winePrefixPath, '.xlauncher-verbs.json');
+  }
+
+  private readVerbsStamp(winePrefixPath: string): { fingerprint: string; checkedAt: string } | null {
+    try {
+      const j = JSON.parse(readFileSync(this.verbsStampFile(winePrefixPath), 'utf8'));
+      return typeof j?.fingerprint === 'string' ? { fingerprint: j.fingerprint, checkedAt: String(j.checkedAt ?? '?') } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeVerbsStamp(winePrefixPath: string, fingerprint: string): void {
+    try {
+      const checkedAt = new Date().toLocaleString('it-IT');
+      writeFileSyncFs(this.verbsStampFile(winePrefixPath), JSON.stringify({ fingerprint, checkedAt }, null, 1));
+    } catch (err) {
+      this.addLog(`[LAUNCH] Impronta winetricks non salvata: ${err}`, 'warning');
     }
   }
 

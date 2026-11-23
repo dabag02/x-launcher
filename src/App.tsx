@@ -833,6 +833,10 @@ function MainApp() {
   const splashEventSourceRef = useRef<EventSource | null>(null);
   const [processManagerList, setProcessManagerList] = useState<Array<{ unit: string; kind: 'game' | 'shared-launcher' | 'steam' | 'dashboard'; id: string; title: string; startedAt: number; killable?: boolean }>>([]);
   const [pendingKillUnit, setPendingKillUnit] = useState<string | null>(null);
+  // v3.4.32-dev.8 — interruttore «Precaricamento giochi» (app.conf prewarm=on|off) e riga di stato
+  // del demone prewarm.py nel Gestore dei Processi. Spento: nessuno stato mostrato.
+  const [prewarmEnabled, setPrewarmEnabled] = useState(true);
+  const [prewarmStatus, setPrewarmStatus] = useState<{ enabled: boolean; running?: boolean; status?: string; game?: string | null; ready?: string[]; percent?: number; learning?: string[] } | null>(null);
   // v1.5.20-dev.12 — Fase A.4: file manager nativo controller-navigabile,
   // sostituisce zenity/kdialog quando inputDevice === 'controller' (quei
   // dialog nativi non rispondono affatto al gamepad). fileBrowserContext
@@ -915,7 +919,7 @@ function MainApp() {
   const [avatarDir, setAvatarDir] = useState<string>('~/.local/share/x-launcher/avatars');
   const [pauseScroll, setPauseScroll] = useState(false);
   const [isFetchingLibrary, setIsFetchingLibrary] = useState(false);
-  const [appVersion, setAppVersion] = useState('v3.3.18-dev.1');
+  const [appVersion, setAppVersion] = useState('v4.0.41-Jupiter');
   const logScrollRef = useRef<HTMLDivElement>(null);
   
   const [searchQuery, setSearchQuery] = useState('');
@@ -1123,6 +1127,81 @@ function MainApp() {
   const [vkCursorPos, setVkCursorPos] = useState<number | null>(null);
 
   const { focusedId, setFocusedId, moveFocus, setFocusFrozen, isFocusFrozen, activeGroup, setActiveGroup, triggerFocusedAction, focusFirstInGroup, cycleSequential, setGroupStrategy } = useFocus();
+
+  // v3.4.32-dev.9 — navigazione del pannello Notifiche col controller: un'unica colonna, nello stesso
+  // ordine in cui gli elementi compaiono sullo schermo. Su/giù passano all'elemento precedente/successivo
+  // (anche da una notifica all'altra), sinistra/destra non spostano. Ogni elemento dichiara i suoi vicini
+  // in tutte e quattro le direzioni: niente scoring geometrico, che saltava in modo imprevedibile fra
+  // la X piccola della notifica, il log tecnico e i pulsanti. La X di ogni notifica resta per il mouse
+  // (la stessa azione è nel pulsante «Chiudi» o nella risposta). L'elenco è calcolato dagli stessi dati
+  // del render (vedi il pannello «Centro Notifiche»): le due cose vanno tenute allineate.
+  const notifNav = useMemo(() => {
+    const ids: string[] = ['notifications-close'];
+    if (notifications.some(n => n.status === 'dismissed' || n.status === 'resolved' || n.status === 'failed')) {
+      ids.push('notifications-clear');
+    }
+    const firstOfCard: Record<string, string> = {};
+    for (const n of notifications) {
+      if (n.status === 'resolved' || n.status === 'failed' || n.status === 'dismissed') continue;
+      const card: string[] = [];
+      if (n.rawLog) card.push(`notif-log-${n.id}`);
+      if (n.linkUrl) card.push(`notif-link-${n.id}`);
+      if (n.status === 'applied') {
+        card.push(`notif-ok-${n.id}`, `notif-ko-${n.id}`);
+      } else {
+        if (n.primaryAction) card.push(`notif-primary-${n.id}`);
+        card.push(`notif-secondary-${n.id}`);
+        if (n.tertiaryAction) card.push(`notif-tertiary-${n.id}`);
+      }
+      firstOfCard[n.id] = card[0];
+      ids.push(...card);
+    }
+    return { ids, firstOfCard };
+  }, [notifications]);
+  const notifNeighbors = useCallback((id: string) => {
+    const i = notifNav.ids.indexOf(id);
+    if (i < 0) return undefined;
+    return {
+      up: notifNav.ids[Math.max(0, i - 1)],
+      down: notifNav.ids[Math.min(notifNav.ids.length - 1, i + 1)],
+      left: id,
+      right: id,
+    };
+  }, [notifNav]);
+  // Se l'elemento col focus sparisce (notifica chiusa, risposta data, storico pulito) il focus va
+  // all'elemento che ora sta nella stessa posizione dell'elenco, invece di restare su un id smontato.
+  // Si guarda l'elenco com'era quando l'elemento aveva il focus: il primo elemento successivo che esiste
+  // ancora (la notifica sotto), altrimenti il precedente più vicino.
+  const notifLastFocusRef = useRef<{ id: string; ids: string[] } | null>(null);
+  useEffect(() => {
+    if (!showNotifications) { notifLastFocusRef.current = null; return; }
+    if (activeGroup !== 'notifications') return;
+    if (focusedId && notifNav.ids.includes(focusedId)) {
+      notifLastFocusRef.current = { id: focusedId, ids: notifNav.ids };
+      return;
+    }
+    // X di una notifica ancora aperta, raggiunta col mouse: resta lì
+    if (focusedId && focusedId.startsWith('notif-dismiss-') && notifNav.firstOfCard[focusedId.slice('notif-dismiss-'.length)]) return;
+    const last = notifLastFocusRef.current;
+    let next: string | undefined;
+    if (last) {
+      const at = last.ids.indexOf(last.id);
+      next = last.ids.slice(at + 1).find(id => notifNav.ids.includes(id))
+        ?? last.ids.slice(0, Math.max(0, at)).reverse().find(id => notifNav.ids.includes(id));
+    }
+    next = next ?? notifNav.ids[0];
+    if (next && next !== focusedId) setFocusedId(next);
+  }, [showNotifications, activeGroup, focusedId, notifNav, setFocusedId]);
+  // Stile dei pulsanti delle notifiche: margini interni ampi e selezione ben visibile (bordo nel colore
+  // del testo, ingrandimento, colore pieno) rispetto ai pulsanti non selezionati (attenuati).
+  const notifBtnClass = (isFocused: boolean, tone: 'primary' | 'success' | 'danger' | 'neutral') => cn(
+    'w-full px-5 py-2.5 rounded-xl border-2 text-[10px] font-black uppercase tracking-widest text-center leading-snug transition-all',
+    tone === 'neutral' ? (isFocused ? 'bg-xl-ink/25 text-xl-ink' : 'bg-xl-ink/10') : 'text-xl-on-accent',
+    tone === 'primary' && 'bg-xl-primary-600',
+    tone === 'success' && 'bg-xl-success-600',
+    tone === 'danger' && 'bg-xl-danger-600',
+    isFocused ? 'border-xl-ink scale-[1.03] shadow-lg' : 'border-transparent opacity-55',
+  );
 
   // v3.2.29-dev.7 — sezione Multimedia: aperta dal quick-menu o da «Apri Multimedia» di una notifica;
   // alla chiusura si torna da dove si era partiti. Il focus iniziale lo dà il componente a libreria caricata.
@@ -1802,6 +1881,31 @@ function MainApp() {
       .finally(() => loadProcessManagerList());
   }, [loadProcessManagerList]);
 
+  const loadPrewarmStatus = useCallback(() => {
+    fetch('/api/prewarm/status')
+      .then(r => r.json())
+      .then(d => {
+        if (d && typeof d.enabled === 'boolean') {
+          setPrewarmEnabled(d.enabled);
+          setPrewarmStatus(d);
+        }
+      })
+      .catch(() => setPrewarmStatus(null));
+  }, []);
+
+  const togglePrewarm = useCallback(() => {
+    const next = !prewarmEnabled;
+    setPrewarmEnabled(next);
+    if (!next) setPrewarmStatus({ enabled: false });
+    fetch('/api/config', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prewarm: next }),
+    })
+      .then(() => loadPrewarmStatus())
+      .catch(() => loadPrewarmStatus());
+  }, [prewarmEnabled, loadPrewarmStatus]);
+
   const loadAvatarFiles = useCallback(() => {
     // Prima recupera il path effettivo della cartella dal server
     fetch('/api/avatars/info')
@@ -1943,6 +2047,14 @@ function MainApp() {
     if (!showProcessManager) return;
     loadProcessManagerList();
   }, [showProcessManager, loadProcessManagerList]);
+
+  // v3.4.32-dev.8 — stato del precaricamento: all'apertura e poi ogni 3 s finché il pannello è aperto.
+  useEffect(() => {
+    if (!showProcessManager) return;
+    loadPrewarmStatus();
+    const iv = window.setInterval(loadPrewarmStatus, 3000);
+    return () => window.clearInterval(iv);
+  }, [showProcessManager, loadPrewarmStatus]);
 
   // FIX v0.99.4 — rimossa la vecchia useEffect "Update selected game when
   // games list changes (switching stores)": era un meccanismo pre-SSE
@@ -3975,6 +4087,11 @@ Vuoi provare ad avviarlo comunque?`);
     // frame.
     if (focusedIdRef.current === 'settings-language-toggle' && activeGroup === 'settings') {
       if (isJustPressed('Left') || isJustPressed('Right')) cycleUiLanguage();
+    } else if (focusedIdRef.current === 'media-v-timeline' && activeGroup === 'media-viewer') {
+      // v3.3.18-dev.2 — Multimedia: con un tratto scelto la barra di avanzamento è selezionabile e
+      // sinistra/destra spostano il tratto (stessa durata) invece del focus. Su/giù escono dalla barra.
+      if (isJustPressed('Left'))  mediaLibraryRef.current?.nudgeTrim(-1);
+      if (isJustPressed('Right')) mediaLibraryRef.current?.nudgeTrim(1);
     } else {
       if (isJustPressed('Left'))  moveFocus('left');
       if (isJustPressed('Right')) moveFocus('right');
@@ -5041,6 +5158,23 @@ Vuoi provare ad avviarlo comunque?`);
             if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
             return `${m}m ${String(s).padStart(2, '0')}s`;
           };
+          // v3.4.32-dev.8 — testo della riga di stato del precaricamento (solo con l'interruttore acceso).
+          const pw = prewarmStatus;
+          const pwText: string | null = !prewarmEnabled || !pw || !pw.enabled ? null
+            : pw.status === 'not-running' ? t('processManager:prewarmNotRunning')
+            : pw.status === 'waiting' || pw.status === 'waiting-quiet' ? t('processManager:prewarmWaiting')
+            : pw.status === 'warming' ? (pw.game
+                ? t('processManager:prewarmWarming', { game: pw.game, percent: pw.percent ?? 0 })
+                : t('processManager:prewarmWarmingNoGame', { percent: pw.percent ?? 0 }))
+            : pw.status === 'paused' ? t('processManager:prewarmPaused')
+            : pw.status === 'done' ? ((pw.ready ?? []).length > 0
+                ? t('processManager:prewarmReady', { games: (pw.ready ?? []).join(', ') })
+                : t('processManager:prewarmNothing'))
+            : pw.status === 'idle' ? t('processManager:prewarmNothing')
+            : pw.status === 'error' ? t('processManager:prewarmError')
+            : null;
+          const pwLearning = prewarmEnabled && pw?.enabled && (pw.learning ?? []).length > 0
+            ? t('processManager:prewarmLearning', { games: (pw.learning ?? []).join(', ') }) : null;
           return (
             <motion.div
               initial={{ opacity: 0, y: -10 }}
@@ -5067,7 +5201,7 @@ Vuoi provare ad avviarlo comunque?`);
 
                 <div className="flex items-center gap-2">
                   {/* Ricarica — stesso ruolo di avatar-reload */}
-                  <Focusable group="process-manager" id="pm-reload" neighbors={{ down: pmKillable.length > 0 ? `pm-kill-${pmKillable[0].unit}` : undefined }} onEnter={loadProcessManagerList}>
+                  <Focusable group="process-manager" id="pm-reload" neighbors={{ down: 'pm-prewarm' }} onEnter={() => { loadProcessManagerList(); loadPrewarmStatus(); }}>
                     {(isFocused) => (
                       <button
                         className={cn(
@@ -5083,7 +5217,7 @@ Vuoi provare ad avviarlo comunque?`);
                     )}
                   </Focusable>
                   {/* Chiudi */}
-                  <Focusable group="process-manager" id="pm-close" fallbackPriority={-1} neighbors={{ down: pmKillable.length > 0 ? `pm-kill-${pmKillable[0].unit}` : undefined }} onEnter={() => { setShowProcessManager(false); setActiveGroup('quick-menu'); setFocusedId('opt-process-manager'); play('back'); }}>
+                  <Focusable group="process-manager" id="pm-close" fallbackPriority={-1} neighbors={{ down: 'pm-prewarm' }} onEnter={() => { setShowProcessManager(false); setActiveGroup('quick-menu'); setFocusedId('opt-process-manager'); play('back'); }}>
                     {(isFocused) => (
                       <button
                         className={cn(
@@ -5100,6 +5234,62 @@ Vuoi provare ad avviarlo comunque?`);
                 </div>
               </div>
 
+              {/* v3.4.32-dev.8 — Precaricamento giochi: interruttore + stato (stato nascosto se spento) */}
+              <div className={cn(
+                "flex items-center justify-between gap-4 p-4 rounded-2xl border mb-6 shrink-0",
+                "border-xl-border bg-xl-pane-3"
+              )}>
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className={cn(
+                    "w-11 h-11 rounded-xl border flex items-center justify-center shrink-0",
+                    "border-xl-border bg-xl-box"
+                  )}>
+                    <HardDrive size={18} className="opacity-60" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold truncate">{t('processManager:prewarmTitle')}</p>
+                    {pwText && (
+                      <p className={cn("text-[10px] font-mono uppercase tracking-widest mt-0.5 truncate", "text-xl-fg-40")}>
+                        {pwText}
+                      </p>
+                    )}
+                    {pwLearning && (
+                      <p className={cn("text-[10px] font-mono uppercase tracking-widest mt-0.5 truncate", "text-xl-fg-30")}>
+                        {pwLearning}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <Focusable
+                  group="process-manager"
+                  id="pm-prewarm"
+                  neighbors={{ up: 'pm-close', down: pmKillable.length > 0 ? `pm-kill-${pmKillable[0].unit}` : undefined }}
+                  onEnter={() => { togglePrewarm(); play('select'); }}
+                >
+                  {(isFocused) => (
+                    <button
+                      role="switch"
+                      aria-checked={prewarmEnabled}
+                      title={t('processManager:prewarmHint') as string}
+                      className={cn(
+                        "relative w-12 h-6 rounded-full transition-all duration-300 shrink-0 border",
+                        prewarmEnabled
+                          ? "bg-xl-primary-600 border-xl-primary-500"
+                          : isFocused
+                            ? "bg-xl-ink/20 border-xl-ink/40"
+                            : "bg-xl-fill-10 border-xl-border-strong",
+                        isFocused && "ring-2 ring-xl-primary-400 ring-offset-2 ring-offset-transparent scale-110"
+                      )}
+                    >
+                      <span className={cn(
+                        "absolute top-0.5 w-5 h-5 rounded-full bg-xl-ink shadow transition-all duration-300",
+                        prewarmEnabled ? "left-6" : "left-0.5"
+                      )} />
+                    </button>
+                  )}
+                </Focusable>
+              </div>
+
               {/* Elenco */}
               {processManagerList.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center opacity-30">
@@ -5112,7 +5302,7 @@ Vuoi provare ad avviarlo comunque?`);
                   {processManagerList.map((proc) => {
                     const killable = proc.killable !== false;
                     const kIdx = pmKillable.findIndex(p => p.unit === proc.unit);
-                    const upId = kIdx <= 0 ? 'pm-close' : `pm-kill-${pmKillable[kIdx - 1].unit}`;
+                    const upId = kIdx <= 0 ? 'pm-prewarm' : `pm-kill-${pmKillable[kIdx - 1].unit}`;
                     const downId = kIdx < 0 || kIdx === pmKillable.length - 1 ? undefined : `pm-kill-${pmKillable[kIdx + 1].unit}`;
                     const isPending = pendingKillUnit === proc.unit;
                     const kindLabel = proc.kind === 'game' ? t('processManager:kindGame')
@@ -6554,7 +6744,7 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                     <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-xl-primary-600 text-xl-on-accent shrink-0">{unreadCount}</span>
                   )}
                 </div>
-                <Focusable group="notifications" id="notifications-close" fallbackPriority={-1} onEnter={() => { setShowNotifications(false); setActiveGroup(null); setFocusedId('footer-notifications'); }}>
+                <Focusable group="notifications" id="notifications-close" fallbackPriority={-1} neighbors={notifNeighbors('notifications-close')} onEnter={() => { setShowNotifications(false); setActiveGroup(null); setFocusedId('footer-notifications'); }}>
                   {(isFocused) => (
                     <div className={cn(
                       "w-8 h-8 rounded-full border flex items-center justify-center transition-all shrink-0",
@@ -6565,12 +6755,12 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
               </div>
               {notifications.some(n => n.status === 'dismissed' || n.status === 'resolved' || n.status === 'failed') && (
                 <div className="flex justify-end mb-6">
-                  <Focusable group="notifications" id="notifications-clear" onEnter={() => setNotifications(prev => prev.filter(n => n.status === 'pending' || n.status === 'applied'))}>
+                  <Focusable group="notifications" id="notifications-clear" neighbors={notifNeighbors('notifications-clear')} onEnter={() => setNotifications(prev => prev.filter(n => n.status === 'pending' || n.status === 'applied'))}>
                     {(isFocused) => (
                       <button
                         className={cn(
-                          "text-[10px] font-black uppercase tracking-widest transition-opacity whitespace-nowrap",
-                          isFocused ? "opacity-100 text-xl-danger-400" : "opacity-30 hover:opacity-80"
+                          "px-4 py-1.5 rounded-lg border-2 text-[10px] font-black uppercase tracking-widest transition-all whitespace-nowrap",
+                          isFocused ? "opacity-100 text-xl-danger-400 border-xl-danger-400 bg-xl-danger-500/10" : "opacity-30 border-transparent hover:opacity-80"
                         )}
                       >{t('notifications:clearHistory')}</button>
                     )}
@@ -6610,7 +6800,8 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                             </p>
                           </div>
                           {!isDone && (
-                            <Focusable group="notifications" id={`notif-dismiss-${notif.id}`} onEnter={() => dismissNotification(notif.id)}>
+                            <Focusable group="notifications" id={`notif-dismiss-${notif.id}`} onEnter={() => dismissNotification(notif.id)}
+                              neighbors={notifNav.firstOfCard[notif.id] ? { up: notifNav.firstOfCard[notif.id], down: notifNav.firstOfCard[notif.id], left: notifNav.firstOfCard[notif.id], right: notifNav.firstOfCard[notif.id] } : undefined}>
                               {(isFocused) => (
                                 <button className={cn(
                                   "shrink-0 rounded-full transition-all",
@@ -6631,11 +6822,11 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                         <p className="text-[13px] leading-relaxed opacity-70 mb-3 whitespace-pre-line">{notif.body}</p>
                         {notif.rawLog && (
                           <div className="mb-3">
-                            <Focusable group="notifications" id={`notif-log-${notif.id}`} onEnter={() => setExpandedNotifId(prev => prev === notif.id ? null : notif.id)}>
+                            <Focusable group="notifications" id={`notif-log-${notif.id}`} neighbors={notifNeighbors(`notif-log-${notif.id}`)} onEnter={() => setExpandedNotifId(prev => prev === notif.id ? null : notif.id)}>
                               {(isFocused) => (
                                 <button className={cn(
-                                  "flex items-center gap-1 text-[10px] font-black uppercase tracking-widest transition-opacity",
-                                  isFocused ? "opacity-100" : "opacity-40"
+                                  "flex items-center gap-1 px-3 py-1.5 -ml-3 rounded-lg border-2 text-[10px] font-black uppercase tracking-widest transition-all",
+                                  isFocused ? "opacity-100 border-xl-ink bg-xl-ink/10" : "opacity-40 border-transparent"
                                 )}>
                                   <ChevronDown size={10} className={cn("transition-transform", expandedNotifId === notif.id && "rotate-180")} />
                                   {t('notifications:technicalLog')}
@@ -6647,12 +6838,15 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                             )}
                           </div>
                         )}
+                        {/* v3.4.32-dev.9 — link su una riga sua e pulsanti uno sotto l'altro, a tutta larghezza:
+                            margini interni ampi e una sola colonna da percorrere con su/giù. */}
                         {!isDone && (
-                          <div className="flex gap-2">
+                          <div className="flex flex-col gap-2">
                             {notif.linkUrl && (
                               <Focusable
                                 group="notifications"
                                 id={`notif-link-${notif.id}`}
+                                neighbors={notifNeighbors(`notif-link-${notif.id}`)}
                                 onEnter={() => { fetch('/api/open-url', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json' },
@@ -6661,28 +6855,22 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                               >
                                 {(isFocused) => (
                                   <div className={cn(
-                                    "w-full mb-2 px-3 py-2 rounded-xl text-[10px] font-bold text-center underline transition-all cursor-pointer",
-                                    isFocused ? "bg-xl-primary-500/30 text-xl-primary-200" : "text-xl-primary-300"
+                                    "w-full px-5 py-2.5 rounded-xl border-2 text-[10px] font-bold text-center underline break-all transition-all cursor-pointer",
+                                    isFocused ? "bg-xl-primary-500/30 text-xl-primary-200 border-xl-ink" : "text-xl-primary-300 border-transparent"
                                   )}>{notif.linkLabel ?? notif.linkUrl}</div>
                                 )}
                               </Focusable>
                             )}
                             {notif.status === 'applied' ? (
                               <>
-                                <Focusable group="notifications" id={`notif-ok-${notif.id}`} onEnter={() => resolveNotification(notif.id, true)}>
+                                <Focusable group="notifications" id={`notif-ok-${notif.id}`} neighbors={notifNeighbors(`notif-ok-${notif.id}`)} onEnter={() => resolveNotification(notif.id, true)}>
                                   {(isFocused) => (
-                                    <button className={cn(
-                                      "flex-1 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-xl-on-accent text-center transition-all",
-                                      isFocused ? "bg-xl-success-500 scale-[1.03]" : "bg-xl-success-600"
-                                    )}>{t('notifications:itWorked')}</button>
+                                    <button className={notifBtnClass(isFocused, 'success')}>{t('notifications:itWorked')}</button>
                                   )}
                                 </Focusable>
-                                <Focusable group="notifications" id={`notif-ko-${notif.id}`} onEnter={() => resolveNotification(notif.id, false)}>
+                                <Focusable group="notifications" id={`notif-ko-${notif.id}`} neighbors={notifNeighbors(`notif-ko-${notif.id}`)} onEnter={() => resolveNotification(notif.id, false)}>
                                   {(isFocused) => (
-                                    <button className={cn(
-                                      "flex-1 px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-xl-on-accent text-center transition-all",
-                                      isFocused ? "bg-xl-danger-600 scale-[1.03]" : "bg-xl-danger-700/60"
-                                    )}>{t('notifications:itDidNotWork')}</button>
+                                    <button className={notifBtnClass(isFocused, 'danger')}>{t('notifications:itDidNotWork')}</button>
                                   )}
                                 </Focusable>
                               </>
@@ -6696,6 +6884,7 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                                   <Focusable
                                     group="notifications"
                                     id={`notif-primary-${notif.id}`}
+                                    neighbors={notifNeighbors(`notif-primary-${notif.id}`)}
                                     onEnter={() => {
                                       if (primaryAction?.handler === 'open_section') {
                                         const section = primaryAction.params?.section;
@@ -6708,7 +6897,9 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                                           setShowNotifications(false);
                                           openMediaLibrary('notifications');
                                         }
-                                        setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, status: 'applied' } : n));
+                                        // v3.4.32-dev.9 — aprire una sezione non è un rimedio da confermare: la notifica
+                                        // si chiude, niente domanda «Ha funzionato? / Non ha funzionato».
+                                        dismissNotification(notif.id);
                                         return;
                                       }
                                       // v1.5.20-dev.22 — richiesta utente:
@@ -6782,28 +6973,19 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                                     }}
                                   >
                                     {(isFocused) => (
-                                      <button className={cn(
-                                        "flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest text-xl-on-accent text-center transition-all",
-                                        isFocused ? "bg-xl-primary-500 scale-[1.03]" : "bg-xl-primary-600"
-                                      )}>{primaryAction.label}</button>
+                                      <button className={notifBtnClass(isFocused, 'primary')}>{primaryAction.label}</button>
                                     )}
                                   </Focusable>
                                 ); })()}
-                                <Focusable group="notifications" id={`notif-secondary-${notif.id}`} onEnter={() => dismissNotification(notif.id)}>
+                                <Focusable group="notifications" id={`notif-secondary-${notif.id}`} neighbors={notifNeighbors(`notif-secondary-${notif.id}`)} onEnter={() => dismissNotification(notif.id)}>
                                   {(isFocused) => (
-                                    <button className={cn(
-                                      "flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest text-center transition-all",
-                                      isFocused ? "bg-xl-ink/25" : "bg-xl-ink/10"
-                                    )}>{notif.secondaryAction?.label ?? t('notifications:close')}</button>
+                                    <button className={notifBtnClass(isFocused, 'neutral')}>{notif.secondaryAction?.label ?? t('notifications:close')}</button>
                                   )}
                                 </Focusable>
                                 {notif.tertiaryAction && (
-                                  <Focusable group="notifications" id={`notif-tertiary-${notif.id}`} onEnter={() => dismissNotification(notif.id)}>
+                                  <Focusable group="notifications" id={`notif-tertiary-${notif.id}`} neighbors={notifNeighbors(`notif-tertiary-${notif.id}`)} onEnter={() => dismissNotification(notif.id)}>
                                     {(isFocused) => (
-                                      <button className={cn(
-                                        "flex-1 px-3 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest text-center transition-all",
-                                        isFocused ? "bg-xl-ink/25" : "bg-xl-ink/10"
-                                      )}>{notif.tertiaryAction!.label}</button>
+                                      <button className={notifBtnClass(isFocused, 'neutral')}>{notif.tertiaryAction!.label}</button>
                                     )}
                                   </Focusable>
                                 )}
@@ -8014,47 +8196,92 @@ className={cn("w-full rounded-xl py-3 pl-12 pr-4 text-sm font-medium focus:outli
                           // a ciò che si può davvero attivare con A.
                           "rounded-2xl transition-all p-1"
                         )}>
-                          <h3 className="text-[10px] font-black uppercase tracking-[0.4em] opacity-30 mb-4">{t('system.systemTools')}</h3>
-                          <div className="grid grid-cols-3 gap-3">
-                            {([
-                              ['wine',      'Wine'],
-                              ['protonup',  'ProtonUp-Qt'],
-                              ['lutris',    'Lutris'],
-                              ['steam',     'Steam'],
-                              ['mangohud',  'MangoHud'],
-                              ['gamemode',  'GameMode'],
-                              ['gamescope', 'Gamescope'],
-                              ['retroarch', 'RetroArch'],
-                              ['scummvm',   'ScummVM'],
-                              ['dosbox',    'DOSBox'],
-                              ['fsr',       'FSR (Wine ≥7)'],
-                              ['eac',       'EAC Runtime'],
-                              ['battleye',  'BattlEye Runtime'],
-                              // v1.5.20-dev.1 — umu-run (pacchetto
-                              // umu-launcher), stesso trattamento
-                              // puramente informativo delle altre voci.
-                              ['umu',       'Umu-launcher'],
-                              // v1.1.105-dev.1 — tool di decompressione
-                              // Classic Console, vedi archiveExtractors.ts.
-                              ['unzip',     'Unzip'],
-                              ['p7zip',     '7-Zip'],
-                              ['unrar',     'UnRAR'],
-                            ] as [string, string][]).map(([key, label]) => {
-                              const val = systemTools[key];
-                              const ok  = val === true || (typeof val === 'string' && val.length > 0);
-                              return (
-                                <div key={key} className={cn(
-                                  "flex items-center gap-2 px-3 py-2.5 rounded-xl border text-[10px] font-black uppercase tracking-widest",
-                                  ok
-                                    ? "bg-xl-box border-xl-border text-xl-fg-80"
-                                    : "bg-xl-box-faint border-xl-box-faint-border text-xl-fg-25"
-                                )}>
-                                  <div className={cn("w-2 h-2 rounded-full shrink-0", ok ? "bg-xl-success-500" : "bg-xl-ink/15")} />
-                                  {label}
+                          {/* v3.4.28-dev.3 — tool raggruppati per area, con le dipendenze della sezione Multimedia
+                              (ffmpeg con i filtri delle presentazioni, ImageMagick, gpu-screen-recorder, xdg-user-dirs).
+                              Le voci FONDAMENTALI (quelle che setup-linux.sh installa sempre) mancanti sono in giallo
+                              con «manca»; le altre mancanti restano spente come prima. Puramente informativo. */}
+                          {(() => {
+                            type Tool = { key: string; label: string; core?: boolean; detail?: (v: boolean | string | undefined) => string | null };
+                            const groups: { title: string; tools: Tool[] }[] = [
+                              { title: t('system.toolsGroupCompat'), tools: [
+                                { key: 'wine', label: 'Wine', core: true }, { key: 'protonup', label: 'ProtonUp-Qt' }, { key: 'lutris', label: 'Lutris' },
+                                { key: 'steam', label: 'Steam' }, { key: 'umu', label: 'Umu-launcher' }, { key: 'fsr', label: 'FSR (Wine ≥7)' },
+                                { key: 'eac', label: 'EAC Runtime' }, { key: 'battleye', label: 'BattlEye Runtime' },
+                              ] },
+                              { title: t('system.toolsGroupPerf'), tools: [
+                                { key: 'mangohud', label: 'MangoHud' }, { key: 'gamemode', label: 'GameMode' }, { key: 'gamescope', label: 'Gamescope' },
+                              ] },
+                              { title: t('system.toolsGroupEmu'), tools: [
+                                { key: 'retroarch', label: 'RetroArch', core: true }, { key: 'scummvm', label: 'ScummVM', core: true }, { key: 'dosbox', label: 'DOSBox', core: true },
+                              ] },
+                              { title: t('system.toolsGroupArchive'), tools: [
+                                { key: 'unzip', label: 'Unzip', core: true }, { key: 'p7zip', label: '7-Zip', core: true }, { key: 'unrar', label: 'UnRAR' },
+                              ] },
+                              { title: t('system.toolsGroupMedia'), tools: [
+                                { key: 'ffmpeg', label: 'FFmpeg', core: true, detail: () => {
+                                  const f = systemTools['ffmpegSlideshow'];
+                                  if (!systemTools['ffmpeg']) return null;
+                                  return typeof f === 'string' && f && f !== 'ffmpeg' ? t('system.toolsFfmpegMissing', { filters: f.split(',').join(', ') }) : t('system.toolsFfmpegOk');
+                                } },
+                                { key: 'imagemagick', label: 'ImageMagick', core: true, detail: (v) => (v ? t('system.toolsImagemagick') : null) },
+                                { key: 'gpuScreenRecorder', label: 'GPU Screen Recorder', core: true, detail: (v) => (v ? t('system.toolsGsr') : null) },
+                                { key: 'xdgUserDirs', label: 'xdg-user-dirs', detail: (v) => (v ? t('system.toolsXdg') : t('system.toolsXdgMissing')) },
+                              ] },
+                            ];
+                            const isOk = (k: string) => { const v = systemTools[k]; return v === true || (typeof v === 'string' && v.length > 0); };
+                            const all = groups.flatMap(g => g.tools);
+                            const present = all.filter(x => isOk(x.key)).length;
+                            const coreMissing = all.filter(x => x.core && !isOk(x.key));
+                            const loaded = Object.keys(systemTools).length > 0;
+                            return (
+                              <>
+                                <div className="flex items-baseline gap-4 mb-4">
+                                  <h3 className="text-[10px] font-black uppercase tracking-[0.4em] opacity-30">{t('system.systemTools')}</h3>
+                                  {loaded && (
+                                    <span className={cn('text-[10px] font-mono', coreMissing.length ? 'text-xl-warning-500' : 'text-xl-fg-40')}>
+                                      {t('system.toolsSummary', { present, total: all.length })}
+                                      {coreMissing.length ? ` · ${t('system.toolsCoreMissing', { count: coreMissing.length })}` : ''}
+                                    </span>
+                                  )}
                                 </div>
-                              );
-                            })}
-                          </div>
+                                <div className="flex flex-col gap-4">
+                                  {groups.map(g => (
+                                    <div key={g.title}>
+                                      <div className="text-[9px] font-black uppercase tracking-[0.3em] text-xl-fg-40 mb-2">{g.title}</div>
+                                      <div className="grid grid-cols-4 gap-2.5">
+                                        {g.tools.map(({ key, label, core, detail }) => {
+                                          const ok = isOk(key);
+                                          const warn = loaded && core && !ok;
+                                          const det = detail ? detail(systemTools[key]) : null;
+                                          const detWarn = key === 'ffmpeg' && ok && typeof systemTools['ffmpegSlideshow'] === 'string' && !!systemTools['ffmpegSlideshow'] && systemTools['ffmpegSlideshow'] !== 'ffmpeg';
+                                          return (
+                                            <div key={key} className={cn(
+                                              "flex items-start gap-2 px-3 py-2.5 rounded-xl border min-w-0",
+                                              ok ? "bg-xl-box border-xl-border"
+                                                : warn ? "bg-xl-warning-500/10 border-xl-warning-500/40"
+                                                : "bg-xl-box-faint border-xl-box-faint-border"
+                                            )}>
+                                              <div className={cn("w-2 h-2 rounded-full shrink-0 mt-1",
+                                                ok ? (detWarn ? "bg-xl-warning-500" : "bg-xl-success-500") : warn ? "bg-xl-warning-500" : "bg-xl-ink/15")} />
+                                              <div className="min-w-0">
+                                                <div className={cn("text-[10px] font-black uppercase tracking-widest truncate",
+                                                  ok ? "text-xl-fg-80" : warn ? "text-xl-warning-500" : "text-xl-fg-25")}>{label}</div>
+                                                {(warn || det) && (
+                                                  <div className={cn("text-[9px] font-bold mt-0.5 truncate", detWarn || warn ? "text-xl-warning-500" : "text-xl-fg-40")}>
+                                                    {warn ? t('system.toolsCoreMissingOne') : det}
+                                                  </div>
+                                                )}
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              </>
+                            );
+                          })()}
                         </div>
                       )}
                     </Focusable>

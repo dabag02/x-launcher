@@ -10,5 +10,16 @@
   "kindSteam": "Steam (space 3)",
   "kindDashboard": "Dashboard",
   "protected": "Protected",
-  "protectedHint": "The Dashboard cannot be terminated from here"
+  "protectedHint": "The Dashboard cannot be terminated from here",
+  "prewarmTitle": "Game preloading",
+  "prewarmHint": "Loads your most played games into memory while the disk is idle. Off: it keeps learning only",
+  "prewarmWaiting": "Waiting for the disk to be idle",
+  "prewarmWarming": "Preparing {{game}}: {{percent}}%",
+  "prewarmWarmingNoGame": "Preparing: {{percent}}%",
+  "prewarmPaused": "Paused: a game is running",
+  "prewarmReady": "Ready: {{games}}",
+  "prewarmNothing": "No game learned yet",
+  "prewarmNotRunning": "Service not running",
+  "prewarmError": "Error: see prewarm.log",
+  "prewarmLearning": "Learning: {{games}}"
 }

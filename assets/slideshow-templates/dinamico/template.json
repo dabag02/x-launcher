@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "name": {
+    "it": "Dinamico",
+    "en": "Dynamic"
+  },
+  "description": {
+    "it": "Slide brevi, scorrimenti e tendine, barra blu",
+    "en": "Quick slides, slides and wipes, blue bar"
+  },
+  "transitions": [
+    "slideleft",
+    "wipeup",
+    "smoothleft",
+    "wiperight"
+  ],
+  "transitionS": 0.4,
+  "motion": "pan",
+  "zoom": 0.08,
+  "look": {
+    "saturation": 1.15,
+    "brightness": 0.02,
+    "warmth": 0,
+    "letterbox": false
+  },
+  "title": {
+    "layout": "side",
+    "font": "NotoSans-BlackItalic.ttf",
+    "subFont": "NotoSans-Regular.ttf",
+    "color": "#ffffff",
+    "subColor": "#ffffff",
+    "accent": "#2b7fff",
+    "blur": 0,
+    "darken": -0.05,
+    "shadow": false
+  },
+  "fadeOutS": 0.6,
+  "music": "hero_immortal.mp3",
+  "credits": {
+    "it": "«Hero Immortal» di Trevor Lentz",
+    "en": "\"Hero Immortal\" by Trevor Lentz"
+  }
+}

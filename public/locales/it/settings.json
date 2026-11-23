@@ -102,7 +102,22 @@
       "installError": "Errore durante l'installazione.",
       "uninstallStarting": "⏳ Avvio disinstallazione...",
       "uninstallError": "Errore durante la disinstallazione."
-    }
+    },
+    "toolsGroupCompat": "Compatibilità e runner",
+    "toolsGroupPerf": "Prestazioni",
+    "toolsGroupEmu": "Emulatori",
+    "toolsGroupArchive": "Archivi",
+    "toolsGroupMedia": "Multimedia",
+    "toolsSummary": "{{present}} di {{total}} presenti",
+    "toolsCoreMissing_one": "{{count}} fondamentale manca: setup-linux.sh",
+    "toolsCoreMissing_other": "{{count}} fondamentali mancano: setup-linux.sh",
+    "toolsCoreMissingOne": "Fondamentale · manca",
+    "toolsFfmpegOk": "clip, miniature, presentazioni",
+    "toolsFfmpegMissing": "mancano i filtri {{filters}}",
+    "toolsImagemagick": "screenshot e miniature",
+    "toolsGsr": "screenshot e clip dei giochi",
+    "toolsXdg": "cartella Musica",
+    "toolsXdgMissing": "consigliato: cartella Musica"
   },
   "plugins": {
     "intro": "Attiva o disattiva i plugin store. I giochi installati rimangono visibili anche con il plugin disattivato, ma quelli con DRM non potranno essere avviati.",

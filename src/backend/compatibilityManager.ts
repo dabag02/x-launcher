@@ -385,7 +385,29 @@ class CompatibilityManager {
       unzip:     this.binaryExists('unzip'),
       p7zip:     this.binaryExists('7z'),
       unrar:     this.binaryExists('unrar'),
+      // v3.4.28-dev.3 — dipendenze della sezione Multimedia (fondamentali da v3.3.17-Mars):
+      // ffmpeg con ffprobe; filtri delle presentazioni (xfade, zoompan, drawtext, gblur); ImageMagick 7
+      // (magick) o 6 (convert); gpu-screen-recorder; xdg-user-dir (consigliato, cartella Musica)
+      ffmpeg:            this.binaryExists('ffmpeg') && this.binaryExists('ffprobe'),
+      ffmpegSlideshow:   this.ffmpegSlideshowFilters(),
+      imagemagick:       this.binaryExists('magick') || this.binaryExists('convert'),
+      gpuScreenRecorder: this.binaryExists('gpu-screen-recorder') || flatpakApps.has('com.dec05eba.gpu_screen_recorder'),
+      xdgUserDirs:       this.binaryExists('xdg-user-dir'),
     };
+  }
+
+  /** v3.4.28-dev.3 — filtri di ffmpeg mancanti per le presentazioni ('' = tutti presenti, 'ffmpeg' = ffmpeg assente). Letto una volta. */
+  private ffmpegFiltersCache: string | null = null;
+  private ffmpegSlideshowFilters(): string {
+    if (this.ffmpegFiltersCache !== null) return this.ffmpegFiltersCache;
+    try {
+      const out = execSync('ffmpeg -hide_banner -filters', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000 });
+      const missing = ['xfade', 'zoompan', 'drawtext', 'gblur'].filter(f => !new RegExp(`^ \\S+ +${f} `, 'm').test(out));
+      this.ffmpegFiltersCache = missing.join(',');
+    } catch {
+      return 'ffmpeg';   // non in cache: ffmpeg potrebbe arrivare con l'installazione
+    }
+    return this.ffmpegFiltersCache;
   }
 
   private binaryExists(bin: string): boolean {

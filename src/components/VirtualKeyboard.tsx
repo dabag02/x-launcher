@@ -791,15 +791,26 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
         <div className="flex justify-center gap-1 md:gap-1.5">
           <Focusable group="keyboard" id="key-shift" onEnter={() => setIsShift(s => !s)} neighbors={neighborMap['key-shift']} className="max-w-[44px]">
             {(isFocused: boolean) => (
+              /* v3.4.32-dev.9 — lo stato (maiuscole attive) e la selezione erano lo stesso blu pieno: non si
+                 capiva se Shift fosse attivo o solo selezionato. Ora la selezione è quella di tutti i tasti
+                 (blu pieno, ingrandito); Shift attivo è un contorno con freccia piena e una spia sotto, e
+                 resta riconoscibile anche selezionato (freccia piena, spia e bordo chiaro). */
               <div className={cn(
-                'w-full aspect-square md:w-11 md:h-12 rounded-lg md:rounded-xl flex items-center justify-center transition-all touch-none',
-                isShift
-                  ? 'bg-xl-primary-600 text-xl-on-accent shadow-lg'
-                  : isFocused
-                    ? 'bg-xl-primary-600/50 text-xl-ink scale-110 shadow-lg'
-                    : ('opacity-80 bg-xl-fill-5 text-xl-alt-text-700' + (isLight ? ' border border-xl-border' : ''))
+                'relative w-full aspect-square md:w-11 md:h-12 rounded-lg md:rounded-xl flex items-center justify-center transition-all touch-none border-2',
+                isFocused
+                  ? cn('bg-xl-primary-600 text-xl-on-accent scale-110 shadow-lg shadow-xl-primary-500/20',
+                       isShift ? 'border-xl-on-accent' : 'border-transparent')
+                  : isShift
+                    ? 'bg-xl-primary-500/15 border-xl-primary-400 text-xl-primary-400'
+                    : ('opacity-80 bg-xl-fill-5 text-xl-alt-text-700 ' + (isLight ? 'border-xl-border' : 'border-transparent'))
               )}>
-                <ArrowBigUp size={16} />
+                <ArrowBigUp size={16} fill={isShift ? 'currentColor' : 'none'} />
+                {isShift && (
+                  <span className={cn(
+                    'absolute bottom-1 left-1/2 -translate-x-1/2 w-3 h-0.5 rounded-full',
+                    isFocused ? 'bg-xl-on-accent' : 'bg-xl-primary-400'
+                  )} />
+                )}
               </div>
             )}
           </Focusable>

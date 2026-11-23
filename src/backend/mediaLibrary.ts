@@ -58,7 +58,7 @@ export function safeFolderName(title: string, fallback: string): string {
   return n || fallback;
 }
 
-function readFolderMeta(dir: string): { gameId?: string } | null {
+export function readFolderMeta(dir: string): { gameId?: string } | null {
   try {
     return JSON.parse(fs.readFileSync(path.join(dir, FOLDER_META), 'utf-8'));
   } catch {
@@ -96,7 +96,7 @@ export function gameMediaFolder(gameId: string, title: string): string {
 function pad2(n: number): string { return String(n).padStart(2, '0'); }
 
 /** AAAA-MM-GG_hh-mm-ss nell'ora locale; con un suffisso -2, -3… se il file esiste già. */
-function freeTimestampName(dir: string, when: Date, ext: string): string {
+export function freeTimestampName(dir: string, when: Date, ext: string): string {
   const stamp = `${when.getFullYear()}-${pad2(when.getMonth() + 1)}-${pad2(when.getDate())}_` +
                 `${pad2(when.getHours())}-${pad2(when.getMinutes())}-${pad2(when.getSeconds())}`;
   let name = `${stamp}.${ext}`;
@@ -194,7 +194,25 @@ export function clipsTmpDir(): string {
 
 const CLIP_NAME_RX = /^clip-\d{10,16}-[0-9a-f]{1,16}\.mp4$/;
 
-export type TmpClip = { file: string; key: string; title: string; startedAt: number; duration: number; width?: number; height?: number; size: number };
+export type TmpClip = {
+  file: string; key: string; title: string; startedAt: number; duration: number; width?: number; height?: number; size: number;
+  kind?: 'slideshow'; musicCredits?: string;   // v3.3.18-dev.6 — presentazioni (slideshow.ts)
+};
+
+// v3.3.18-dev.6 — crediti del brano di una presentazione anche dopo il salvataggio: file nascosto accanto
+// alla clip salvata (.<nome>.meta.json, mai elencato né servito: i nomi che iniziano col punto sono esclusi)
+function clipMetaPath(clipPath: string): string { return path.join(path.dirname(clipPath), `.${path.basename(clipPath)}.meta.json`); }
+function readClipMeta(clipPath: string): { musicCredits?: string } | null {
+  try {
+    const j = JSON.parse(fs.readFileSync(clipMetaPath(clipPath), 'utf-8'));
+    return typeof j?.musicCredits === 'string' ? { musicCredits: j.musicCredits.slice(0, 300) } : null;
+  } catch { return null; }
+}
+export function writeClipMeta(clipPath: string, meta: { musicCredits?: string } | null): void {
+  if (!meta?.musicCredits) return;
+  try { fs.writeFileSync(clipMetaPath(clipPath), JSON.stringify({ musicCredits: meta.musicCredits }), { mode: 0o600 }); }
+  catch (e) { writeLog('warning', `[MEDIA] Credits not saved next to ${clipPath}: ${e instanceof Error ? e.message : String(e)}`); }
+}
 
 /** Clip temporanee presenti (solo quelle con il loro .json valido), dalla più recente. */
 export function listTmpClips(): TmpClip[] {
@@ -218,6 +236,8 @@ export function listTmpClips(): TmpClip[] {
         file, key: meta.key, title: typeof meta.title === 'string' ? meta.title : meta.key,
         startedAt: Number(meta.startedAt) || 0, duration: Number(meta.duration) || 0,
         width: Number(meta.width) || undefined, height: Number(meta.height) || undefined, size: st.size,
+        ...(meta.kind === 'slideshow' ? { kind: 'slideshow' as const } : {}),
+        ...(typeof meta.musicCredits === 'string' && meta.musicCredits ? { musicCredits: meta.musicCredits.slice(0, 300) } : {}),
       });
     } catch {
       // .json mancante o illeggibile: clip ancora in chiusura, o rovinata — non elencata
@@ -256,7 +276,126 @@ export type MediaSub = typeof MEDIA_SUBDIRS[number];
 const SAVED_NAME_RX = /^[^/\\.][^/\\]{0,200}\.(jpg|jpeg|png|mp4)$/i;
 const THUMB_DIR = path.join(os.homedir(), '.cache', 'x-launcher', 'media-thumbs');
 
-export type MediaItem = { name: string; url: string; thumb: string; mtime: number; size: number; kind: 'image' | 'video'; shared?: ShareRecord[] };
+// ---------------------------------------------------------------------------
+// v3.4.28-dev.3 — risoluzione dei contenuti salvati (riga delle informazioni nella Dashboard)
+// ---------------------------------------------------------------------------
+// Screenshot: letta dall'intestazione del file (PNG IHDR, JPEG SOFn), subito. Clip: ffprobe, in
+// background prima dell'elenco (ensureClipDims, 3 alla volta), poi in cache. Cache in memoria e su disco
+// (~/.cache/x-launcher/media-dims.json), chiave percorso + dimensione + data: un file cambiato si rilegge.
+type Dims = { w: number; h: number; d?: number };
+const DIMS_FILE = path.join(os.homedir(), '.cache', 'x-launcher', 'media-dims.json');
+let dimsCache: Record<string, Dims> | null = null;
+let dimsDirty: NodeJS.Timeout | null = null;
+function dimsMap(): Record<string, Dims> {
+  if (!dimsCache) {
+    try { dimsCache = JSON.parse(fs.readFileSync(DIMS_FILE, 'utf-8')) as Record<string, Dims>; } catch { dimsCache = {}; }
+    if (!dimsCache || typeof dimsCache !== 'object') dimsCache = {};
+  }
+  return dimsCache;
+}
+function dimsKey(p: string, st: fs.Stats): string { return `${p}|${st.size}|${Math.round(st.mtimeMs)}`; }
+function saveDimsSoon(): void {
+  if (dimsDirty) return;
+  dimsDirty = setTimeout(() => {
+    dimsDirty = null;
+    try {
+      const m = dimsMap();
+      // via le voci di file che non esistono più
+      for (const k of Object.keys(m)) if (!fs.existsSync(k.slice(0, k.indexOf('|')))) delete m[k];
+      fs.mkdirSync(path.dirname(DIMS_FILE), { recursive: true });
+      fs.writeFileSync(`${DIMS_FILE}.part`, JSON.stringify(m));
+      fs.renameSync(`${DIMS_FILE}.part`, DIMS_FILE);
+    } catch (e) { writeLog('warning', `[MEDIA] Dimensions cache not saved: ${e instanceof Error ? e.message : String(e)}`); }
+  }, 2000);
+}
+/** Larghezza e altezza di un PNG o di un JPEG dall'intestazione (primi 256 KB al massimo). */
+function imageDims(p: string): Dims | null {
+  let fd = -1;
+  try {
+    fd = fs.openSync(p, 'r');
+    const buf = Buffer.alloc(256 * 1024);
+    const n = fs.readSync(fd, buf, 0, buf.length, 0);
+    if (n >= 24 && buf.readUInt32BE(0) === 0x89504e47 && buf.toString('ascii', 12, 16) === 'IHDR') {
+      return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+    }
+    if (n >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < n) {
+        if (buf[i] !== 0xff) { i++; continue; }
+        const marker = buf[i + 1];
+        if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+        const len = buf.readUInt16BE(i + 2);
+        // SOF0–SOF15 tranne DHT (C4), JPG (C8), DAC (CC)
+        if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+          return { w: buf.readUInt16BE(i + 7), h: buf.readUInt16BE(i + 5) };
+        }
+        i += 2 + len;
+      }
+    }
+  } catch { /* file illeggibile */ }
+  finally { if (fd >= 0) try { fs.closeSync(fd); } catch { /* già chiuso */ } }
+  return null;
+}
+function probeVideoDims(p: string): Promise<Dims | null> {
+  return new Promise(resolve => {
+    execFile('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', p],
+      { timeout: 20_000 }, (error, stdout) => {
+        if (error) { resolve(null); return; }
+        try {
+          const j = JSON.parse(String(stdout));
+          const w = Number(j?.streams?.[0]?.width); const h = Number(j?.streams?.[0]?.height); const d = Number(j?.format?.duration);
+          resolve(w > 0 && h > 0 ? { w, h, ...(d > 0 ? { d: Math.round(d * 10) / 10 } : {}) } : null);
+        } catch { resolve(null); }
+      });
+  });
+}
+/** Dimensioni già note di un file salvato (screenshot letti al volo, clip dalla cache). */
+function savedDims(p: string, st: fs.Stats, video: boolean): Dims | null {
+  const m = dimsMap(); const k = dimsKey(p, st);
+  if (m[k]) return m[k];
+  if (video) return null;
+  const d = imageDims(p);
+  if (d) { m[k] = d; saveDimsSoon(); }
+  return d;
+}
+let clipDimsRun: Promise<void> | null = null;
+/** Prima dell'elenco: legge con ffprobe le clip salvate non ancora in cache (3 alla volta). */
+export function ensureClipDims(): Promise<void> {
+  if (clipDimsRun) return clipDimsRun;
+  clipDimsRun = (async () => {
+    const todo: { p: string; k: string }[] = [];
+    const m = dimsMap();
+    let dirs: fs.Dirent[] = [];
+    try { dirs = fs.readdirSync(MEDIA_DIR, { withFileTypes: true }); } catch { return; }
+    for (const ent of dirs) {
+      if (!ent.isDirectory() || ent.name.startsWith('.')) continue;
+      const cd = path.join(MEDIA_DIR, ent.name, 'Clip');
+      let names: string[] = [];
+      try { names = fs.readdirSync(cd); } catch { continue; }
+      for (const name of names) {
+        if (!/\.mp4$/i.test(name) || name.startsWith('.')) continue;
+        const p = path.join(cd, name);
+        try { const st = fs.lstatSync(p); if (st.isFile() && !m[dimsKey(p, st)]) todo.push({ p, k: dimsKey(p, st) }); } catch { /* sparito */ }
+      }
+    }
+    if (!todo.length) return;
+    let next = 0;
+    await Promise.all([0, 1, 2].map(async () => {
+      while (next < todo.length) {
+        const it = todo[next++];
+        const d = await probeVideoDims(it.p);
+        if (d) m[it.k] = d;
+      }
+    }));
+    saveDimsSoon();
+  })().finally(() => { clipDimsRun = null; });
+  return clipDimsRun;
+}
+
+export type MediaItem = {
+  name: string; url: string; thumb: string; mtime: number; size: number; kind: 'image' | 'video'; shared?: ShareRecord[]; saving?: boolean; musicCredits?: string;
+  width?: number; height?: number; duration?: number;   // v3.4.28-dev.3 — risoluzione (e durata delle clip)
+};
 export type MediaGame = { folder: string; gameId: string; title: string; screenshots: MediaItem[]; clips: MediaItem[]; latest: number };
 
 function enc(v: string): string { return encodeURIComponent(v); }
@@ -283,10 +422,14 @@ export function mediaLibrary(): { root: string; clipsDir: string; tmpClips: (Tmp
         try { st = fs.lstatSync(path.join(dir, sub, name)); } catch { continue; }
         if (!st.isFile()) continue;
         const rel = `${enc(ent.name)}/${sub}/${enc(name)}`;
+        const dims = savedDims(path.join(dir, sub, name), st, sub === 'Clip');
         const item: MediaItem = {
           name, mtime: st.mtimeMs, size: st.size, kind: /\.mp4$/i.test(name) ? 'video' : 'image',
           url: `/api/media/saved/${rel}?v=${Math.round(st.mtimeMs)}`, thumb: `/api/media/thumb/saved/${rel}?v=${Math.round(st.mtimeMs)}`,
           shared: sharedMap[savedKey(ent.name, sub, name)],
+          ...(savingClips.has(savedKey(ent.name, sub, name)) ? { saving: true } : {}),
+          ...(sub === 'Clip' ? (readClipMeta(path.join(dir, sub, name)) ?? {}) : {}),
+          ...(dims ? { width: dims.w, height: dims.h, ...(dims.d ? { duration: dims.d } : {}) } : {}),
         };
         (sub === 'Screenshot' ? g.screenshots : g.clips).push(item);
         g.latest = Math.max(g.latest, st.mtimeMs);
@@ -379,10 +522,44 @@ const savingClips = new Set<string>();
 
 export function isClipSaving(file: string): boolean { return savingClips.has(file); }
 
-async function encodeScaled(src: string, dst: string, height: number): Promise<{ ok: boolean; err: string }> {
-  // NVENC come per la registrazione; ripiego su x264 se l'encoder hardware non c'è o fallisce.
-  const common = ['-v', 'error', '-y', '-i', src, '-vf', `scale=-2:${height}:flags=lanczos`];
-  const tail = ['-c:a', 'copy', '-movflags', '+faststart', '-f', 'mp4', dst];
+/** v3.3.18-dev.2 — tratto da tenere: secondi dall'inizio e durata. */
+export type ClipTrim = { start: number; length: number };
+
+/** Durata reale di un video (ffprobe), 0 se non leggibile. */
+function probeDuration(src: string): Promise<number> {
+  return new Promise(resolve => {
+    execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', src], { timeout: 20_000 },
+      (error, stdout) => { const d = Number(String(stdout).trim()); resolve(!error && Number.isFinite(d) && d > 0 ? d : 0); });
+  });
+}
+
+/**
+ * v3.3.18-dev.2 — controlla il tratto richiesto dalla Dashboard sulla durata reale del file.
+ * undefined/null = clip intera; un tratto lungo quanto la clip (± 0,5 s) vale come clip intera.
+ */
+async function checkTrim(src: string, trim: unknown): Promise<{ ok: true; trim: ClipTrim | null } | { ok: false; message: string }> {
+  if (trim === undefined || trim === null) return { ok: true, trim: null };
+  const t = trim as { start?: unknown; length?: unknown };
+  const start = Number(t.start); const length = Number(t.length);
+  if (!Number.isFinite(start) || !Number.isFinite(length) || start < 0 || length < 1) return { ok: false, message: 'Tratto da tenere non valido.' };
+  const dur = await probeDuration(src);
+  if (!dur) return { ok: false, message: 'Durata della clip non leggibile (ffprobe).' };
+  if (length >= dur - 0.5) return { ok: true, trim: null };
+  if (start + length > dur + 0.5) return { ok: false, message: 'Il tratto da tenere supera la fine della clip.' };
+  return { ok: true, trim: { start: Math.round(start * 1000) / 1000, length: Math.round(length * 1000) / 1000 } };
+}
+
+/**
+ * Riconverte una clip: ridimensionata a `height` righe (null = risoluzione originale) e/o tagliata al
+ * tratto `trim`. NVENC come per la registrazione; ripiego su x264 se l'encoder hardware non c'è o fallisce.
+ * Con il taglio anche l'audio si ricodifica (AAC), perché copiato partirebbe dal pacchetto più vicino.
+ */
+async function encodeClip(src: string, dst: string, height: number | null, trim: ClipTrim | null): Promise<{ ok: boolean; err: string }> {
+  const cut = trim ? ['-ss', trim.start.toFixed(3), '-t', trim.length.toFixed(3)] : [];
+  // `height` è il lato corto: righe per una clip orizzontale, colonne per una verticale
+  const fit = height ? `scale='if(gt(iw,ih),-2,${height})':'if(gt(iw,ih),${height},-2)':flags=lanczos` : '';
+  const common = ['-v', 'error', '-y', ...cut, '-i', src, ...(fit ? ['-vf', fit] : [])];
+  const tail = [...(trim ? ['-c:a', 'aac', '-b:a', '192k'] : ['-c:a', 'copy']), '-movflags', '+faststart', '-f', 'mp4', dst];
   const nv = await run('ffmpeg', [...common, '-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', '21', '-b:v', '0', ...tail], 600_000);
   if (nv.ok) return nv;
   writeLog('warning', `[MEDIA] NVENC encode failed (${nv.err}), falling back to libx264`);
@@ -390,12 +567,35 @@ async function encodeScaled(src: string, dst: string, height: number): Promise<{
   return sw.ok ? sw : { ok: false, err: `h264_nvenc: ${nv.err}; libx264: ${sw.err}` };
 }
 
+/** «12.5 s from 0:30» per i log. */
+function trimLabel(t: ClipTrim | null): string {
+  if (!t) return 'full length';
+  const m = Math.floor(t.start / 60); const sec = Math.floor(t.start % 60);
+  return `${Math.round(t.length)} s from ${m}:${String(sec).padStart(2, '0')}`;
+}
+
+/**
+ * v3.3.18-dev.2 — nome della copia modificata di una clip salvata: stesso nome con un numero progressivo
+ * (2026-11-17_20-05-00.mp4 → 2026-11-17_20-05-00-2.mp4, poi -3…), lo stesso schema delle omonimie di
+ * freeTimestampName. Il numero di partenza si toglie, così una modifica di «…-2» diventa «…-3».
+ */
+function freeProgressiveName(dir: string, name: string): string {
+  const ext = path.extname(name);
+  // solo il «-N» dopo l'ora del nome (…_hh-mm-ss-N): i secondi «-ss» non vanno toccati
+  const raw = path.basename(name, ext);
+  const ts = raw.match(/^(.*_\d{2}-\d{2}-\d{2})(?:-\d{1,4})?$/);
+  const stem = ts ? ts[1] : raw;
+  let out = `${stem}-2${ext}`;
+  for (let i = 3; fs.existsSync(path.join(dir, out)) || fs.existsSync(path.join(dir, `${out}.part`)); i++) out = `${stem}-${i}${ext}`;
+  return out;
+}
+
 /**
  * Salva una clip temporanea nella cartella Clip del gioco: «native» la copia così com'è (istantaneo),
  * «fhd»/«hd» la riconvertono a 1080/720 righe (mai ingrandita: se la clip è già più bassa resta nativa).
  * Gira in background: a fine lavoro la clip temporanea viene tolta, notifica e aggiornamento della sezione.
  */
-export function saveTmpClip(file: unknown, quality: unknown, onDone?: () => void): IngestResult {
+export function saveTmpClip(file: unknown, quality: unknown, trimReq: unknown, onDone?: () => void): IngestResult {
   if (typeof file !== 'string' || !CLIP_NAME_RX.test(file)) return { success: false, message: 'Nome della clip non valido.' };
   if (quality !== 'native' && quality !== 'fhd' && quality !== 'hd') return { success: false, message: 'Risoluzione non valida.' };
   const clip = listTmpClips().find(c => c.file === file);
@@ -407,16 +607,23 @@ export function saveTmpClip(file: unknown, quality: unknown, onDone?: () => void
   const title = game?.title ?? clip.title;
   const src = path.join(clipsTmpDir(), file);
   const target = quality === 'native' ? null : QUALITY_HEIGHT[quality];
-  const scale = target !== null && (!clip.height || clip.height > target) ? target : null;
+  // v3.3.18-dev.6 — risoluzione = lato corto (le presentazioni 9:16 sono verticali)
+  const short = clip.width && clip.height ? Math.min(clip.width, clip.height) : clip.height;
+  const scale = target !== null && (!short || short > target) ? target : null;
   (async () => {
-    let ok = false; let err = ''; let dst = '';
+    let ok = false; let err = ''; let dst = ''; let trim: ClipTrim | null = null;
     try {
+      // v3.3.18-dev.2 — con un tratto scelto la clip temporanea RESTA fra quelle da rivedere (ogni
+      // modifica è una clip nuova): si può salvarne un altro tratto o scartarla dopo.
+      const chk = await checkTrim(src, trimReq);
+      if (chk.ok === false) throw new Error(chk.message);
+      trim = chk.trim;
       const dir = path.join(gameMediaFolder(gameId, title), 'Clip');
       fs.mkdirSync(dir, { recursive: true });
       dst = path.join(dir, freeTimestampName(dir, new Date(clip.startedAt || Date.now()), 'mp4'));
       const part = `${dst}.part`;
-      if (scale) {
-        const r = await encodeScaled(src, part, scale);
+      if (scale || trim) {
+        const r = await encodeClip(src, part, scale, trim);
         ok = r.ok; err = r.err;
       } else {
         await fs.promises.copyFile(src, part);   // /tmp (tmpfs) -> disco: copia, non rename
@@ -424,10 +631,13 @@ export function saveTmpClip(file: unknown, quality: unknown, onDone?: () => void
       }
       if (ok) {
         fs.renameSync(part, dst);
-        fs.rmSync(src, { force: true });
-        fs.rmSync(src.replace(/\.mp4$/, '.json'), { force: true });
-        // v3.2.29-dev.14 — una clip già condivisa resta segnata anche dopo il salvataggio
-        moveShared(tmpKey(file), savedKey(path.basename(path.dirname(path.dirname(dst))), 'Clip', path.basename(dst)));
+        writeClipMeta(dst, clip.musicCredits ? { musicCredits: clip.musicCredits } : null);
+        if (!trim) {
+          fs.rmSync(src, { force: true });
+          fs.rmSync(src.replace(/\.mp4$/, '.json'), { force: true });
+          // v3.2.29-dev.14 — una clip già condivisa resta segnata anche dopo il salvataggio
+          moveShared(tmpKey(file), savedKey(path.basename(path.dirname(path.dirname(dst))), 'Clip', path.basename(dst)));
+        }
       } else {
         fs.rmSync(part, { force: true });
       }
@@ -436,7 +646,7 @@ export function saveTmpClip(file: unknown, quality: unknown, onDone?: () => void
     } finally {
       savingClips.delete(file);
     }
-    const label = scale ? `${scale}p` : (quality === 'native' ? 'native' : 'native (already ≤ target)');
+    const label = `${scale ? `${scale}p` : (quality === 'native' ? 'native' : 'native (already ≤ target)')}, ${trimLabel(trim)}`;
     if (ok) writeLog('system', `[MEDIA] Clip of ${title} saved (${label}): ${dst}`);
     else writeLog('error', `[MEDIA] Clip of ${title} not saved (${label}): ${err}`);
     notificationEngine.emit({ type: 'media-clip-saved', gameId, gameTitle: title, ok, quality: scale ? `${scale}p` : 'native', error: err || undefined });
@@ -444,6 +654,51 @@ export function saveTmpClip(file: unknown, quality: unknown, onDone?: () => void
     onDone?.();
   })();
   return { success: true, message: scale ? `Conversione a ${scale}p avviata.` : 'Salvataggio avviato.' };
+}
+
+/**
+ * v3.3.18-dev.2 — salva un tratto di una clip già salvata come clip NUOVA nella stessa cartella, con
+ * nome progressivo (vedi freeProgressiveName); l'originale resta com'è. Risoluzione originale.
+ * Gira in background come saveTmpClip; durante il lavoro la clip d'origine risulta «in salvataggio».
+ */
+export function trimSavedClip(body: { folder?: unknown; name?: unknown; trim?: unknown }, onDone?: () => void): IngestResult {
+  const folder = typeof body.folder === 'string' ? body.folder : '';
+  const name = typeof body.name === 'string' ? body.name : '';
+  if (!/\.mp4$/i.test(name)) return { success: false, message: 'Solo le clip si possono tagliare.' };
+  const src = resolveSavedMedia(folder, 'Clip', name);
+  if (!src) return { success: false, message: 'Clip non trovata.' };
+  if (body.trim === undefined || body.trim === null) return { success: false, message: 'Nessun tratto scelto.' };
+  const busyKey = savedKey(folder, 'Clip', name);
+  if (savingClips.has(busyKey)) return { success: false, message: 'Salvataggio già in corso.' };
+  savingClips.add(busyKey);
+  const meta = readFolderMeta(path.join(MEDIA_DIR, folder));
+  const gameId = meta?.gameId ?? folder;
+  const title = (meta?.gameId ? db.getGameById(meta.gameId)?.title : undefined) ?? folder;
+  (async () => {
+    let ok = false; let err = ''; let dst = ''; let trim: ClipTrim | null = null;
+    try {
+      const chk = await checkTrim(src, body.trim);
+      if (chk.ok === false) throw new Error(chk.message);
+      if (!chk.trim) throw new Error('Il tratto scelto è la clip intera: niente da tagliare.');
+      trim = chk.trim;
+      const dir = path.dirname(src);
+      dst = path.join(dir, freeProgressiveName(dir, name));
+      const part = `${dst}.part`;
+      const r = await encodeClip(src, part, null, trim);
+      ok = r.ok; err = r.err;
+      if (ok) { fs.renameSync(part, dst); writeClipMeta(dst, readClipMeta(src)); }
+      else fs.rmSync(part, { force: true });
+    } catch (e) {
+      ok = false; err = e instanceof Error ? e.message : String(e);
+    } finally {
+      savingClips.delete(busyKey);
+    }
+    if (ok) writeLog('system', `[MEDIA] Trimmed copy of ${name} (${title}, ${trimLabel(trim)}) saved: ${dst}`);
+    else writeLog('error', `[MEDIA] Trimmed copy of ${name} (${title}) not saved: ${err}`);
+    notificationEngine.emit({ type: 'media-clip-saved', gameId, gameTitle: title, ok, quality: 'native', error: err || undefined });
+    onDone?.();
+  })();
+  return { success: true, message: 'Salvataggio del tratto avviato.' };
 }
 
 /** Elimina una clip temporanea (con il suo .json) o un file salvato. */
@@ -467,8 +722,10 @@ export function deleteMedia(body: { scope?: unknown; file?: unknown; folder?: un
   if (body.scope === 'saved' && typeof body.folder === 'string' && typeof body.sub === 'string' && typeof body.name === 'string') {
     const p = resolveSavedMedia(body.folder, body.sub, body.name);
     if (!p) return { success: false, message: 'File non trovato.' };
+    if (savingClips.has(savedKey(body.folder, body.sub, body.name))) return { success: false, message: 'Salvataggio di un tratto in corso.' };
     fs.rmSync(p, { force: true });
     forgetShared(savedKey(body.folder, body.sub, body.name));
+    fs.rmSync(clipMetaPath(p), { force: true });
     writeLog('system', `[MEDIA] Deleted: ${p}`);
     return { success: true };
   }
