@@ -115,7 +115,7 @@ npm run build && npm start
 
 ## Dependencies
 
-> `./setup-linux.sh` detects Arch-based (`pacman`), Debian/Ubuntu-based (`apt`) and Fedora/RHEL-based (`dnf`) systems: it installs the **core** dependencies with the right package name for your distro, after confirmation, and only **reports** the recommended/optional ones. Arch is verified on real hardware; Debian/Fedora package names are verified against official documentation but not yet tested on real machines. Details and manual commands are in [`INSTALL.md`](INSTALL.md).
+> `./setup-linux.sh` detects Arch-based (`pacman`), Debian/Ubuntu-based (`apt`) and Fedora/RHEL-based (`dnf`) systems: it installs the **core** dependencies with the right package name for your distro, after confirmation, and only **reports** the recommended/optional ones. Arch is verified on real hardware; Debian/Fedora package names are verified against official documentation but not yet tested on real machines. Details and manual commands are in [`INSTALL.en.md`](INSTALL.en.md).
 
 ### Core
 
