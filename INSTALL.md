@@ -97,7 +97,7 @@ sudo pacman -S mangohud gamemode
 
 **FSR non richiede alcuna installazione separata**: è una capacità della versione di Wine installata (>= 7.x, verificato nel codice), non un pacchetto a sé.
 
-### AI Advisor — RACCOMANDATO
+### AI Advisor (assistente sperimentale per la risoluzione dei problemi) — RACCOMANDATO
 
 ```bash
 curl -fsSL -o /tmp/ollama-install.sh https://ollama.com/install.sh
@@ -125,7 +125,7 @@ La modalità "sessione dedicata senza desktop sotto" è **oggi incompleta e non 
 
 ---
 
-### Solo per la sessione Openbox "Shell" (opzionale)
+### Solo per la sessione Openbox "Shell" — RACCOMANDATA per la Dashboard in modalità Shell
 
 La sessione standalone **Xorg + Openbox** (Dashboard e giochi in spazi separati, vedi §4.1) richiede, oltre a quanto sopra:
 
