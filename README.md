@@ -40,3 +40,25 @@ View your app in AI Studio: https://ai.studio/apps/f6247c3d-ebfd-4d3f-a5b1-c0195
 <li>Il precaricamento impara dai giochi lanciati dalla Dashboard.</li>
 <li>Richiede Linux.</li>
 </ul>
+
+<h2>🎮 X-Launcher — All your games. One big screen.</h2>
+<p><strong>X-Launcher</strong> turns your Linux living-room PC into a proper console: it gathers the games from all your stores into a single library, you launch them with the controller, and you no longer have to open five different programs to find the game you want.</p>
+<p><em>Stable release: v4.0.41-Jupiter · 22 November 2026</em></p>
+<h3>What it does, in plain English</h3>
+<ul>
+<li><strong>One library for everything</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Luna, classic consoles and other launchers, all in the same screen.</li>
+<li><strong>Built for the controller</strong> — Big Picture-style interface, fully navigable with a gamepad, with a virtual keyboard when you need to type. Interface in English and Italian.</li>
+<li><strong>Launches in a flash, even on an HDD</strong> — smart pre-loading that learns from each game: from launch to the main menu in ~22 seconds, versus 110–120 seconds cold (measured with Death Stranding and BioShock 2).</li>
+<li><strong>Pause it, don’t close it</strong> — games are frozen in separate spaces and resume right where you left them.</li>
+<li><strong>Your gaming memories, sorted</strong> — screenshots and clips gathered in the Multimedia space, with automatic presentations and sharing to YouTube.</li>
+<li><strong>An AI advisor</strong> — suggestions on what to play based on your library, with Ollama, Claude, Gemini or OpenAI-compatible services.</li>
+<li><strong>Downloads and compatibility, handled</strong> — Wine/Proton, downloads and processes managed in one place, from the controller.</li>
+<li><strong>Safe and sound</strong> — token-based access, AES-256-GCM encryption and encrypted backup to Google Drive.</li>
+<li><strong>Like a console</strong> — boot straight into X-Launcher with a Gamescope session or the “Shell” session on Openbox.</li>
+</ul>
+<h3>Good to know</h3>
+<ul>
+<li>Battle.net isn’t supported yet (module present, library empty for now).</li>
+<li>Pre-loading learns from games launched from the Dashboard.</li>
+<li>Requires Linux.</li>
+</ul>
