@@ -54,11 +54,118 @@
 
 ---
 
-## Run locally / Avvio in locale
+## Dipendenze
 
-**Prerequisites / Prerequisiti:** Node.js
+> `./setup-linux.sh` rileva Arch/derivate (`pacman`), Debian/Ubuntu/derivate (`apt`) e Fedora/RHEL/derivate (`dnf`): installa le dipendenze **fondamentali** con il nome pacchetto giusto per la tua distro, previa conferma, e si limita a **segnalare** quelle raccomandate/opzionali. Arch è verificato su hardware reale; i nomi pacchetto Debian/Fedora sono verificati sulla documentazione ufficiale ma non ancora testati su macchine reali. Dettagli e comandi manuali in [`INSTALL.md`](INSTALL.md).
+
+### Fondamentali
+
+Senza queste le funzioni principali non partono.
+
+- **Node.js LTS + npm** e strumenti di compilazione (`base-devel` / `build-essential` / `gcc-c++` + `make`) — Dashboard e modulo nativo `better-sqlite3`; le dipendenze npm (React, Express, ecc.) si installano con `npm install`
+- **Python 3 + pip** — demoni, tray e strumenti ausiliari
+- **Chromium o Firefox** (almeno uno) — finestra della Dashboard in modalità kiosk
+- **Wine + winetricks** — giochi Windows e dipendenze redistribuibili
+- **RetroArch, ScummVM, DOSBox Staging** — giochi classici, punta-e-clicca e DOS
+- **lgogdownloader, legendary** — libreria e download GOG ed Epic Games (`legendary-gl`, installato via pip)
+- **unzip, p7zip (7z), git, pciutils** — estrazione archivi, aggiornamenti e rilevamento GPU (`lspci`)
+- **gpu-screen-recorder, ffmpeg, ImageMagick, xdg-user-dirs** — screenshot, clip, presentazioni e sezione Multimedia
+  - Su Debian/Fedora `gpu-screen-recorder` non ha un pacchetto ufficiale: va compilato dai sorgenti; senza, niente clip (gli screenshot usano ImageMagick). Su Fedora `ffmpeg` è `ffmpeg-free`; per NVENC serve RPM Fusion.
+- **wmctrl, xprop** — gestione della finestra della Dashboard in modalità kiosk
+
+### Raccomandate
+
+Funzioni importanti ma non indispensabili per partire; `setup-linux.sh` le segnala soltanto, senza installarle.
+
+- **Steam** — libreria Steam e runner Proton ufficiali
+- **ProtonUp** (`protonup-ng` o ProtonUp-Qt) — build GE-Proton
+- **Lutris** — giochi con EasyAntiCheat / BattlEye
+- **MangoHud, GameMode** — overlay prestazioni e ottimizzazioni di gioco
+- **umu-launcher** (`umu-run`) — Compatibility Layer nel container Steam Linux Runtime
+- **Zenity o Kdialog** — selezione file per gli installer dei launcher terzi condivisi
+- **nile** — Amazon Games
+- **Ollama** — AI Advisor (funzione sperimentale) in locale; i servizi AI cloud richiedono solo una chiave API
+- **Openbox, xdotool, xrandr** — raccomandati per usare la Dashboard in modalità Shell, con spazi separati (insieme a `wmctrl`, già tra le fondamentali)
+
+### Opzionali
+
+Solo per sessioni o funzioni specifiche.
+
+- **gamescope** — sessione dedicata senza desktop (attualmente incompleta e non consigliata)
+- **unclutter-xfixes** — nascondere subito il cursore del mouse
+- **Font Noto Sans** (`noto-fonts` / `fonts-noto-core` / `google-noto-sans-fonts`) — altrimenti Dashboard e overlay usano i font di sistema
+- **Driver NVIDIA proprietario** — solo con GPU NVIDIA, per `nvidia-smi`
+
+FSR non richiede alcuna installazione separata: è una capacità di Wine >= 7.x.
+
+### Avvio in locale
 
 ```bash
-npm install
+./setup-linux.sh
 npm run dev
+```
+
+Build di produzione:
+
+```bash
+npm run build && npm start
+```
+
+---
+
+## Dependencies
+
+> `./setup-linux.sh` detects Arch-based (`pacman`), Debian/Ubuntu-based (`apt`) and Fedora/RHEL-based (`dnf`) systems: it installs the **core** dependencies with the right package name for your distro, after confirmation, and only **reports** the recommended/optional ones. Arch is verified on real hardware; Debian/Fedora package names are verified against official documentation but not yet tested on real machines. Details and manual commands are in [`INSTALL.md`](INSTALL.md).
+
+### Core
+
+Without these, the main features will not start.
+
+- **Node.js LTS + npm** and build tools (`base-devel` / `build-essential` / `gcc-c++` + `make`) — Dashboard and the native `better-sqlite3` module; npm dependencies (React, Express, etc.) are installed with `npm install`
+- **Python 3 + pip** — daemons, tray and helper tools
+- **Chromium or Firefox** (at least one) — Dashboard window in kiosk mode
+- **Wine + winetricks** — Windows games and redistributable dependencies
+- **RetroArch, ScummVM, DOSBox Staging** — classic, point-and-click and DOS games
+- **lgogdownloader, legendary** — GOG and Epic Games libraries and downloads (`legendary-gl`, installed via pip)
+- **unzip, p7zip (7z), git, pciutils** — archive extraction, updates and GPU detection (`lspci`)
+- **gpu-screen-recorder, ffmpeg, ImageMagick, xdg-user-dirs** — screenshots, clips, presentations and the Multimedia section
+  - On Debian/Fedora, `gpu-screen-recorder` has no official package: build it from source; without it, no clips (screenshots use ImageMagick). On Fedora, `ffmpeg` is `ffmpeg-free`; NVENC requires RPM Fusion.
+- **wmctrl, xprop** — Dashboard window management in kiosk mode
+
+### Recommended
+
+Important features that are not required to get started; `setup-linux.sh` only reports them and does not install them.
+
+- **Steam** — Steam library and official Proton runners
+- **ProtonUp** (`protonup-ng` or ProtonUp-Qt) — GE-Proton builds
+- **Lutris** — games with EasyAntiCheat / BattlEye
+- **MangoHud, GameMode** — performance overlay and gaming optimisations
+- **umu-launcher** (`umu-run`) — Compatibility Layer in the Steam Linux Runtime container
+- **Zenity or Kdialog** — file picker for shared third-party launcher installers
+- **nile** — Amazon Games
+- **Ollama** — AI Advisor (experimental feature) locally; cloud AI services only need an API key
+- **Openbox, xdotool, xrandr** — recommended for using the Dashboard in Shell mode, with separate spaces (together with `wmctrl`, already listed under core dependencies)
+
+### Optional
+
+Only for specific sessions or features.
+
+- **gamescope** — dedicated session with no desktop underneath (currently incomplete and not recommended)
+- **unclutter-xfixes** — hide the mouse cursor straight away
+- **Noto Sans fonts** (`noto-fonts` / `fonts-noto-core` / `google-noto-sans-fonts`) — otherwise the Dashboard and overlay use system fonts
+- **Proprietary NVIDIA driver** — NVIDIA GPUs only, for `nvidia-smi`
+
+FSR needs no separate installation: it is a capability of Wine >= 7.x.
+
+### Run locally
+
+```bash
+./setup-linux.sh
+npm run dev
+```
+
+Production build:
+
+```bash
+npm run build && npm start
 ```
