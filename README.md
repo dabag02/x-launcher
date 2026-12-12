@@ -25,6 +25,7 @@
 <ul>
 <li>Grazie all'architettura a plugin non è difficile integrare altri launcher: Battle.net e Rockstar Launcher potrebbero arrivare nel prossimo futuro.</li>
 <li>L'autenticazione a GOG, Epic e Amazon, tramite lgogdownloader, Legendary e Nile, avviene dal terminale, perché un frontend grafico non è ancora disponibile.</li>
+<li>Alcune funzioni richiedono servizi esterni: per lo scraping di informazioni e copertine dei giochi installati, il backup su Google Drive e l'uso di AI proprietarie devi registrarti ai rispettivi servizi di terzi e ottenere i token di autenticazione per usare le loro API.</li>
 <li>Il precaricamento impara dai giochi lanciati dalla Dashboard.</li>
 <li>Richiede Linux.</li>
 <li>X-Launcher è un progetto open source: chiunque può intervenire per modificarlo o migliorarlo, aggiungendo funzioni, plugin, nuovi temi o traduzioni in altre lingue.</li>
@@ -52,6 +53,7 @@
 <ul>
 <li>Thanks to the plugin architecture, integrating other launchers isn't hard: Battle.net and Rockstar Launcher could arrive in the near future.</li>
 <li>Signing in to GOG, Epic and Amazon, through lgogdownloader, Legendary and Nile, happens in the terminal, because a graphical frontend isn't available yet.</li>
+<li>Some features need external services: for scraping information and cover art for your installed games, Google Drive backups and proprietary AI services, you’ll need to register with the respective third-party services and get authentication tokens to use their APIs.</li>
 <li>Pre-loading learns from games launched from the Dashboard.</li>
 <li>Requires Linux.</li>
 <li>X-Launcher is an open-source project: anyone can step in to modify or improve it, adding features, plugins, new themes or translations into other languages.</li>
