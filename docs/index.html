@@ -410,6 +410,7 @@
         <h3>Da sapere prima di iniziare</h3>
         <ul>
           <li><b>Altri launcher non ci sono ancora</b> — grazie all'architettura a plugin, Battle.net e Rockstar Launcher potrebbero arrivare nel prossimo futuro. Tutti gli store elencati sopra funzionano.</li>
+          <li><b>Autenticazione da terminale per GOG, Epic e Amazon</b> — l'accesso a questi store, tramite lgogdownloader, Legendary e Nile, avviene dal terminale, perché un frontend grafico non è ancora disponibile.</li>
           <li><b>Il precaricamento impara dalla Dashboard</b> — apprende i giochi che avvii da X-Launcher stesso; i giochi avviati a mano dentro un altro launcher non vengono ancora appresi.</li>
           <li><b>È un progetto HTPC Linux</b> — costruito e testato su hardware reale dal suo sviluppatore, attualmente alla versione stabile v4.0.41-Jupiter (22 novembre 2026).</li>
         </ul>
@@ -469,6 +470,9 @@
     { id:'ubi', name:'Ubisoft Connect', sub:'Assassin\u2019s Creed, Far Cry e altro', ready:true,
       desc:'I tuoi giochi Ubisoft Connect compaiono nella stessa dashboard — niente viaggi separati in un altro launcher.',
       how:'<b>Come funziona:</b> X-Launcher si collega a Ubisoft Connect sul tuo sistema e avvia i giochi tramite esso.' },
+    { id:'amazon', name:'Amazon Games', sub:'Con Nile', ready:true,
+      desc:'I tuoi giochi Amazon Games entrano nella libreria condivisa, accanto a quelli di tutti gli altri store — scaricati e avviati dal divano, con il controller.',
+      how:'<b>Come funziona:</b> usa <b>Nile</b>, il client open source per Amazon Games, collegato al tuo account Amazon.' },
     { id:'luna', name:'Amazon Luna', sub:'Gioco in cloud', ready:true,
       desc:'Luna è rappresentato come un gioco nella tua libreria. Lo lanci e in pochi minuti sei in partita senza installazioni o noiosi download.',
       how:'<b>Come funziona:</b> Luna compare nella libreria come un gioco e si avvia in streaming dal cloud.' },

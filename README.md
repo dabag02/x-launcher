@@ -11,7 +11,7 @@
 <p><em>Versione stabile: v4.0.41-Jupiter · 22 novembre 2026</em></p>
 <h3>Cosa sa fare, in parole semplici</h3>
 <ul>
-<li><strong>Una libreria sola per tutto</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Luna, console classiche e altri launcher nella stessa schermata.</li>
+<li><strong>Una libreria sola per tutto</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games (con Nile), Amazon Luna, console classiche e altri launcher nella stessa schermata.</li>
 <li><strong>Fatto per il controller</strong> — interfaccia in stile Big Picture, navigabile interamente con il gamepad, con tastiera virtuale. Interfaccia in italiano e inglese.</li>
 <li><strong>Parte in un lampo, anche su HDD</strong> — precaricamento intelligente che impara da ogni gioco: dal lancio al menu in ~22 secondi, contro i 110–120 a freddo (misurato con Death Stranding e Bioshock 2).</li>
 <li><strong>Metti in pausa, non chiudere</strong> — i giochi vengono congelati in spazi separati e riprendono da dove eri.</li>
@@ -23,9 +23,11 @@
 </ul>
 <h3>Da sapere</h3>
 <ul>
-<li>Battle.net non è ancora supportato (modulo presente, libreria vuota).</li>
+<li>Grazie all'architettura a plugin non è difficile integrare altri launcher: Battle.net e Rockstar Launcher potrebbero arrivare nel prossimo futuro.</li>
+<li>L'autenticazione a GOG, Epic e Amazon, tramite lgogdownloader, Legendary e Nile, avviene dal terminale, perché un frontend grafico non è ancora disponibile.</li>
 <li>Il precaricamento impara dai giochi lanciati dalla Dashboard.</li>
 <li>Richiede Linux.</li>
+<li>X-Launcher è un progetto open source: chiunque può intervenire per modificarlo o migliorarlo, aggiungendo funzioni, plugin, nuovi temi o traduzioni in altre lingue.</li>
 </ul>
 
 ---
@@ -36,7 +38,7 @@
 <p><em>Stable release: v4.0.41-Jupiter · 22 November 2026</em></p>
 <h3>What it does, in plain English</h3>
 <ul>
-<li><strong>One library for everything</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Luna, classic consoles and other launchers, all in the same screen.</li>
+<li><strong>One library for everything</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games (with Nile), Amazon Luna, classic consoles and other launchers, all in the same screen.</li>
 <li><strong>Built for the controller</strong> — Big Picture-style interface, fully navigable with a gamepad, with a virtual keyboard when you need to type. Interface in English and Italian.</li>
 <li><strong>Launches in a flash, even on an HDD</strong> — smart pre-loading that learns from each game: from launch to the main menu in ~22 seconds, versus 110–120 seconds cold (measured with Death Stranding and BioShock 2).</li>
 <li><strong>Pause it, don’t close it</strong> — games are frozen in separate spaces and resume right where you left them.</li>
@@ -48,9 +50,11 @@
 </ul>
 <h3>Good to know</h3>
 <ul>
-<li>Battle.net isn’t supported yet (module present, library empty for now).</li>
+<li>Thanks to the plugin architecture, integrating other launchers isn't hard: Battle.net and Rockstar Launcher could arrive in the near future.</li>
+<li>Signing in to GOG, Epic and Amazon, through lgogdownloader, Legendary and Nile, happens in the terminal, because a graphical frontend isn't available yet.</li>
 <li>Pre-loading learns from games launched from the Dashboard.</li>
 <li>Requires Linux.</li>
+<li>X-Launcher is an open-source project: anyone can step in to modify or improve it, adding features, plugins, new themes or translations into other languages.</li>
 </ul>
 
 ---
