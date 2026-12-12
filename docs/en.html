@@ -116,14 +116,14 @@
   /* Store explorer */
   .store-layout{display:grid;gap:18px}
   @media(min-width:860px){ .store-layout{grid-template-columns:340px 1fr} }
-  .store-list{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
-  @media(min-width:860px){ .store-list{flex-direction:column;flex-wrap:nowrap} }
+  .store-list{display:flex;flex-direction:column;flex-wrap:nowrap;gap:8px;align-content:flex-start}
+  
   .store-btn{
     display:flex;align-items:center;justify-content:space-between;gap:10px;
     text-align:left;background:var(--surface);border:1px solid var(--line);color:var(--ink);
     font:inherit;font-weight:700;font-size:.95rem;padding:12px 14px;border-radius:12px;cursor:pointer;min-width:140px;flex:1 1 auto;
   }
-  @media(min-width:860px){ .store-btn{width:100%} }
+  .store-btn{width:100%}
   .store-btn small{display:block;font-weight:500;color:var(--muted);font-size:.78rem}
   .store-btn[aria-selected="true"]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan);background:var(--surface-2)}
   .store-btn .dot{width:9px;height:9px;border-radius:50%;background:var(--lime);flex:none}
@@ -409,7 +409,7 @@
       <div class="honest">
         <h3>Good to know before you dive in</h3>
         <ul>
-          <li><b>Battle.net isn't in yet</b> — it's a placeholder for now and returns an empty library. Every other store listed above works.</li>
+          <li><b>Other launchers aren't in yet</b> — thanks to the plugin architecture, Battle.net and Rockstar Launcher could arrive in the near future. Every store listed above works.</li>
           <li><b>Pre-loading learns from the Dashboard</b> — it picks up games you launch from X-Launcher itself; games started by hand inside another launcher aren't learned yet.</li>
           <li><b>It's a Linux HTPC project</b> — built and tested on real hardware by its developer, currently at stable v4.0.41-Jupiter (22 Nov 2026).</li>
         </ul>
@@ -466,17 +466,14 @@
       desc:'Your Ubisoft Connect games appear in the same dashboard — no separate trip to another launcher.',
       how:'<b>How it works:</b> X-Launcher connects to Ubisoft Connect on your system and launches through it.' },
     { id:'luna', name:'Amazon Luna', sub:'Cloud gaming', ready:true,
-      desc:'Cloud games from Amazon Luna, listed alongside your installed games — handy when your drive is full or you just want to jump in instantly.',
-      how:'<b>How it works:</b> Luna titles are surfaced in the library and streamed from the cloud when you play.' },
+      desc:'Luna is represented as a game in your library. Launch it and within a few minutes you\u2019re in the game, with no installs or tedious downloads.',
+      how:'<b>How it works:</b> Luna appears in your library as a game and launches streamed from the cloud.' },
     { id:'retro', name:'Classic Console', sub:'Retro & console classics', ready:true,
       desc:'Your retro and classic console collection gets a proper place on the big screen, next to your modern games — not buried in a separate emulator folder.',
       how:'<b>How it works:</b> Add your classic console games and launch them from the same grid as everything else.' },
-    { id:'third', name:'Other launchers', sub:'Third-party launchers', ready:true,
-      desc:'Got games in another launcher? Third-party launchers can be added too, so stragglers don\u2019t get left behind.',
-      how:'<b>How it works:</b> Point X-Launcher at the launcher and its games join the unified library.' },
-    { id:'bnet', name:'Battle.net', sub:'Coming soon', ready:false,
-      desc:'Battle.net support is planned but not ready yet — for now it\u2019s a placeholder and shows an empty library. We\u2019d rather tell you straight than pretend it works.',
-      how:'<b>Status:</b> Stub only in v4.0.41-Jupiter. Watch the repository for updates.' }
+    { id:'third', name:'Other launchers', sub:'Battle.net · Rockstar Launcher', ready:false,
+      desc:'Thanks to the plugin architecture, integrating other launchers isn\u2019t hard: Battle.net and Rockstar Launcher could arrive in the near future.',
+      how:'<b>How it works:</b> each store is a plugin, so adding new ones doesn\u2019t mean rewriting the dashboard.' }
   ];
 
   var list = document.getElementById('storeList');

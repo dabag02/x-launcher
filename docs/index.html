@@ -116,14 +116,14 @@
   /* Esplora gli store */
   .store-layout{display:grid;gap:18px}
   @media(min-width:860px){ .store-layout{grid-template-columns:340px 1fr} }
-  .store-list{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
-  @media(min-width:860px){ .store-list{flex-direction:column;flex-wrap:nowrap} }
+  .store-list{display:flex;flex-direction:column;flex-wrap:nowrap;gap:8px;align-content:flex-start}
+  
   .store-btn{
     display:flex;align-items:center;justify-content:space-between;gap:10px;
     text-align:left;background:var(--surface);border:1px solid var(--line);color:var(--ink);
     font:inherit;font-weight:700;font-size:.95rem;padding:12px 14px;border-radius:12px;cursor:pointer;min-width:140px;flex:1 1 auto;
   }
-  @media(min-width:860px){ .store-btn{width:100%} }
+  .store-btn{width:100%}
   .store-btn small{display:block;font-weight:500;color:var(--muted);font-size:.78rem}
   .store-btn[aria-selected="true"]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan);background:var(--surface-2)}
   .store-btn .dot{width:9px;height:9px;border-radius:50%;background:var(--lime);flex:none}
@@ -409,7 +409,7 @@
       <div class="honest">
         <h3>Da sapere prima di iniziare</h3>
         <ul>
-          <li><b>Battle.net non c'è ancora</b> — per ora è un segnaposto e restituisce una libreria vuota. Tutti gli altri store elencati sopra funzionano.</li>
+          <li><b>Altri launcher non ci sono ancora</b> — grazie all'architettura a plugin, Battle.net e Rockstar Launcher potrebbero arrivare nel prossimo futuro. Tutti gli store elencati sopra funzionano.</li>
           <li><b>Il precaricamento impara dalla Dashboard</b> — apprende i giochi che avvii da X-Launcher stesso; i giochi avviati a mano dentro un altro launcher non vengono ancora appresi.</li>
           <li><b>È un progetto HTPC Linux</b> — costruito e testato su hardware reale dal suo sviluppatore, attualmente alla versione stabile v4.0.41-Jupiter (22 novembre 2026).</li>
         </ul>
@@ -466,17 +466,14 @@
       desc:'I tuoi giochi Ubisoft Connect compaiono nella stessa dashboard — niente viaggi separati in un altro launcher.',
       how:'<b>Come funziona:</b> X-Launcher si collega a Ubisoft Connect sul tuo sistema e avvia i giochi tramite esso.' },
     { id:'luna', name:'Amazon Luna', sub:'Gioco in cloud', ready:true,
-      desc:'Giochi in cloud da Amazon Luna, elencati accanto a quelli installati — comodo quando il disco è pieno o vuoi entrare subito in partita.',
-      how:'<b>Come funziona:</b> i titoli Luna compaiono nella libreria e vengono trasmessi in streaming dal cloud quando giochi.' },
+      desc:'Luna è rappresentato come un gioco nella tua libreria. Lo lanci e in pochi minuti sei in partita senza installazioni o noiosi download.',
+      how:'<b>Come funziona:</b> Luna compare nella libreria come un gioco e si avvia in streaming dal cloud.' },
     { id:'retro', name:'Console classiche', sub:'Retro e classici console', ready:true,
       desc:'La tua collezione retro e di console classiche trova un posto vero sul grande schermo, accanto ai giochi moderni — non sepolta in una cartella emulatore separata.',
       how:'<b>Come funziona:</b> aggiungi i giochi delle console classiche e avviali dalla stessa griglia di tutto il resto.' },
-    { id:'third', name:'Altri launcher', sub:'Launcher di terze parti', ready:true,
-      desc:'Hai giochi in un altro launcher? Puoi aggiungere anche i launcher di terze parti, così nessun titolo resta indietro.',
-      how:'<b>Come funziona:</b> indica a X-Launcher il launcher e i suoi giochi entrano nella libreria unificata.' },
-    { id:'bnet', name:'Battle.net', sub:'In arrivo', ready:false,
-      desc:'Il supporto Battle.net è previsto ma non ancora pronto — per ora è un segnaposto e mostra una libreria vuota. Preferiamo dirtelo chiaramente che fingere che funzioni.',
-      how:'<b>Stato:</b> solo segnaposto in v4.0.41-Jupiter. Tieni d\u2019occhio il repository per gli aggiornamenti.' }
+    { id:'third', name:'Altri launcher', sub:'Battle.net · Rockstar Launcher', ready:false,
+      desc:'Grazie all\u2019architettura a plugin non è difficile integrare altri launcher: Battle.net e Rockstar Launcher potrebbero arrivare nel prossimo futuro.',
+      how:'<b>Come funziona:</b> ogni store è un plugin, quindi aggiungerne di nuovi non richiede di riscrivere la Dashboard.' }
   ];
 
   var list = document.getElementById('storeList');
