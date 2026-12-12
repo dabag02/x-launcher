@@ -3,6 +3,7 @@
 </div>
 
 <p align="center"><a href="#italiano">Italiano</a> · <a href="#english">English</a></p>
+<p align="center">🌐 <a href="https://dabag02.github.io/x-launcher/">Pagina web</a> · <a href="https://dabag02.github.io/x-launcher/en.html">Web page</a></p>
 
 <a id="italiano"></a>
 <h2>🎮 X-Launcher — Tutti i tuoi giochi. Un solo divano.</h2>
