@@ -12,6 +12,13 @@
 #  tracciamento (git rm --cached: i file su disco restano) e, dopo
 #  "git add", si verifica che niente di tutto questo sia in staging.
 #
+#  v4.0.41-Jupiter — dopo il push di un tag milestone, propone di creare
+#  la Release GitHub corrispondente (lo spazio delle release stabili da cui
+#  README e pagine docs/ collegano il pacchetto scaricabile): usa la CLI
+#  'gh' se presente e autenticata, altrimenti stampa l'URL da aprire nel
+#  browser. Le pagine GitHub Pages (docs/) e INSTALL.en.md sono file
+#  normali del repository: vengono inclusi dal 'git add .' come il resto.
+#
 #  Uso:
 #    chmod +x upload-github.sh
 #    ./upload-github.sh
@@ -216,6 +223,42 @@ verde "Push completato."
 if [ -n "$tag_name" ]; then
   git push --tags
   verde "Tag '$tag_name' pubblicato."
+fi
+
+# -----------------------------------------------------------------------
+# 8) Release GitHub per il tag milestone (facoltativo)
+#    La Release è lo spazio delle versioni stabili: GitHub congela il
+#    pacchetto del tag e lo rende scaricabile (zip/tar.gz) dalla pagina
+#    della release, collegata da README e pagine docs/.
+# -----------------------------------------------------------------------
+if [ -n "$tag_name" ]; then
+  echo
+  read -rp "Creare anche la Release GitHub per '$tag_name'? [s/N] " rel_choice
+  if [[ "$rel_choice" =~ ^[Ss]$ ]]; then
+    read -rp "È una versione stabile (Latest)? [S/n] " stable_choice
+    rel_flags=()
+    if [[ "$stable_choice" =~ ^[Nn]$ ]]; then
+      rel_flags+=(--prerelease)
+    else
+      rel_flags+=(--latest)
+    fi
+    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+      if gh release create "$tag_name" --title "X-Launcher $tag_name" \
+           --generate-notes "${rel_flags[@]}"; then
+        verde "Release '$tag_name' pubblicata."
+      else
+        giallo "Creazione Release non riuscita con 'gh': creala dal browser (vedi sotto)."
+      fi
+    else
+      giallo "CLI 'gh' non disponibile o non autenticata."
+    fi
+    remote_url=$(git remote get-url origin 2>/dev/null || true)
+    repo_path=$(echo "$remote_url" | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')
+    if [ -n "$repo_path" ]; then
+      echo "Pagina della release: https://github.com/${repo_path}/releases/tag/${tag_name}"
+      echo "Se non esiste ancora, creala da: https://github.com/${repo_path}/releases/new?tag=${tag_name}"
+    fi
+  fi
 fi
 
 echo

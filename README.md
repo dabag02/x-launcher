@@ -8,7 +8,7 @@
 <a id="italiano"></a>
 <h2>🎮 X-Launcher — Tutti i tuoi giochi. Un solo divano.</h2>
 <p><strong>X-Launcher</strong> trasforma il tuo PC Linux da salotto in una vera console: raccoglie i giochi di tutti i tuoi store in un'unica libreria, li lanci con il controller e non devi più aprire cinque programmi diversi per giocare.</p>
-<p><em>Versione stabile: v4.0.41-Jupiter · 22 novembre 2026</em></p>
+<p><em>Versione stabile: <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">v4.0.41-Jupiter</a> · 22 novembre 2026 · <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">Scarica il pacchetto</a></em></p>
 <h3>Cosa sa fare, in parole semplici</h3>
 <ul>
 <li><strong>Una libreria sola per tutto</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games (con Nile), Amazon Luna, console classiche e altri launcher nella stessa schermata.</li>
@@ -36,7 +36,7 @@
 <a id="english"></a>
 <h2>🎮 X-Launcher — All your games. One big screen.</h2>
 <p><strong>X-Launcher</strong> turns your Linux living-room PC into a proper console: it gathers the games from all your stores into a single library, you launch them with the controller, and you no longer have to open five different programs to find the game you want.</p>
-<p><em>Stable release: v4.0.41-Jupiter · 22 November 2026</em></p>
+<p><em>Stable release: <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">v4.0.41-Jupiter</a> · 22 November 2026 · <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">Download the package</a></em></p>
 <h3>What it does, in plain English</h3>
 <ul>
 <li><strong>One library for everything</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games (with Nile), Amazon Luna, classic consoles and other launchers, all in the same screen.</li>
