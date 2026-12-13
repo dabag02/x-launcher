@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="description" content="X-Launcher per HTPC Linux — tutti i tuoi store di giochi in un'unica dashboard da divano. Funzioni fino alla versione stabile v4.0.41-Jupiter." />
-<link rel="icon" href="data:," />
+<meta property="og:type" content="website" />
+    <meta property="og:site_name" content="X-Launcher" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:url" content="https://dabag02.github.io/x-launcher/" />
+    <meta property="og:title" content="X-Launcher — Tutti i tuoi giochi, un solo grande schermo" />
+    <meta property="og:description" content="X-Launcher per HTPC Linux — tutti i tuoi store di giochi in un'unica dashboard da divano. Funzioni fino alla versione stabile v4.0.41-Jupiter." />
+    <meta property="og:image" content="https://dabag02.github.io/x-launcher/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Dashboard X-Launcher su una TV in salotto" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="X-Launcher — Tutti i tuoi giochi, un solo grande schermo" />
+    <meta name="twitter:description" content="X-Launcher per HTPC Linux — tutti i tuoi store di giochi in un'unica dashboard da divano. Funzioni fino alla versione stabile v4.0.41-Jupiter." />
+    <meta name="twitter:image" content="https://dabag02.github.io/x-launcher/og-image.jpg" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="canonical" href="https://dabag02.github.io/x-launcher/" />
 <link rel="alternate" hreflang="it" href="https://dabag02.github.io/x-launcher/" />
 <link rel="alternate" hreflang="en" href="https://dabag02.github.io/x-launcher/en.html" />
@@ -410,7 +425,7 @@
         <h3>Da sapere prima di iniziare</h3>
         <ul>
           <li><b>Altri launcher non ci sono ancora</b> — grazie all'architettura a plugin, Battle.net e Rockstar Launcher potrebbero arrivare nel prossimo futuro. Tutti gli store elencati sopra funzionano.</li>
-          <li><b>Autenticazione da terminale per GOG, Epic e Amazon</b> — l'accesso a questi store, tramite lgogdownloader, Legendary e Nile, avviene dal terminale, perché un frontend grafico non è ancora disponibile.</li>
+          <li><b>Autenticazione da terminale per GOG, Epic e Amazon</b> — l'accesso a questi store avviene dal terminale, perché un frontend grafico non è ancora disponibile.</li>
           <li><b>Alcune funzioni richiedono servizi esterni</b> — per lo scraping di informazioni e copertine dei giochi installati, il backup su Google Drive e l'uso di AI proprietarie devi registrarti ai rispettivi servizi di terzi e ottenere i token di autenticazione per usare le loro API.</li>
           <li><b>Il precaricamento impara dalla Dashboard</b> — apprende i giochi che avvii da X-Launcher stesso; i giochi avviati a mano dentro un altro launcher non vengono ancora appresi.</li>
           <li><b>È un progetto HTPC Linux</b> — costruito e testato su hardware reale dal suo sviluppatore, attualmente alla versione stabile <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">v4.0.41-Jupiter</a> (22 novembre 2026) — il pacchetto si scarica dalla pagina della release.</li>
@@ -471,7 +486,7 @@
     { id:'ubi', name:'Ubisoft Connect', sub:'Assassin\u2019s Creed, Far Cry e altro', ready:true,
       desc:'I tuoi giochi Ubisoft Connect compaiono nella stessa dashboard — niente viaggi separati in un altro launcher.',
       how:'<b>Come funziona:</b> X-Launcher si collega a Ubisoft Connect sul tuo sistema e avvia i giochi tramite esso.' },
-    { id:'amazon', name:'Amazon Games', sub:'Con Nile', ready:true,
+    { id:'amazon', name:'Amazon Games', sub:'La tua libreria Amazon', ready:true,
       desc:'I tuoi giochi Amazon Games entrano nella libreria condivisa, accanto a quelli di tutti gli altri store — scaricati e avviati dal divano, con il controller.',
       how:'<b>Come funziona:</b> usa <b>Nile</b>, il client open source per Amazon Games, collegato al tuo account Amazon.' },
     { id:'luna', name:'Amazon Luna', sub:'Gioco in cloud', ready:true,

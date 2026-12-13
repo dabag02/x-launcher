@@ -5,7 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <meta name="description" content="X-Launcher for Linux HTPC — all your game stores in one couch-ready dashboard. Features up to stable v4.0.41-Jupiter." />
-<link rel="icon" href="data:," />
+<meta property="og:type" content="website" />
+    <meta property="og:site_name" content="X-Launcher" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://dabag02.github.io/x-launcher/en.html" />
+    <meta property="og:title" content="X-Launcher — All your games, one big screen" />
+    <meta property="og:description" content="X-Launcher for Linux HTPC — all your game stores in one couch-ready dashboard. Features up to stable v4.0.41-Jupiter." />
+    <meta property="og:image" content="https://dabag02.github.io/x-launcher/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="X-Launcher dashboard on a living-room TV" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="X-Launcher — All your games, one big screen" />
+    <meta name="twitter:description" content="X-Launcher for Linux HTPC — all your game stores in one couch-ready dashboard. Features up to stable v4.0.41-Jupiter." />
+    <meta name="twitter:image" content="https://dabag02.github.io/x-launcher/og-image.jpg" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="canonical" href="https://dabag02.github.io/x-launcher/en.html" />
 <link rel="alternate" hreflang="it" href="https://dabag02.github.io/x-launcher/" />
 <link rel="alternate" hreflang="en" href="https://dabag02.github.io/x-launcher/en.html" />
@@ -410,7 +425,7 @@
         <h3>Good to know before you dive in</h3>
         <ul>
           <li><b>Other launchers aren't in yet</b> — thanks to the plugin architecture, Battle.net and Rockstar Launcher could arrive in the near future. Every store listed above works.</li>
-          <li><b>Terminal sign-in for GOG, Epic and Amazon</b> — signing in to these stores, through lgogdownloader, Legendary and Nile, happens in the terminal, because a graphical frontend isn’t available yet.</li>
+          <li><b>Terminal sign-in for GOG, Epic and Amazon</b> — signing in to these stores happens in the terminal, because a graphical frontend isn’t available yet.</li>
           <li><b>Some features need external services</b> — for scraping information and cover art for your installed games, Google Drive backups and proprietary AI services, you’ll need to register with the respective third-party services and get authentication tokens to use their APIs.</li>
           <li><b>Pre-loading learns from the Dashboard</b> — it picks up games you launch from X-Launcher itself; games started by hand inside another launcher aren't learned yet.</li>
           <li><b>It's a Linux HTPC project</b> — built and tested on real hardware by its developer, currently at stable <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">v4.0.41-Jupiter</a> (22 Nov 2026) — download the package from the release page.</li>
@@ -471,7 +486,7 @@
     { id:'ubi', name:'Ubisoft Connect', sub:'Assassin\u2019s Creed, Far Cry & more', ready:true,
       desc:'Your Ubisoft Connect games appear in the same dashboard — no separate trip to another launcher.',
       how:'<b>How it works:</b> X-Launcher connects to Ubisoft Connect on your system and launches through it.' },
-    { id:'amazon', name:'Amazon Games', sub:'With Nile', ready:true,
+    { id:'amazon', name:'Amazon Games', sub:'Your Amazon library', ready:true,
       desc:'Your Amazon Games titles join the shared library, alongside every other store — downloaded and launched from the couch, with the controller.',
       how:'<b>How it works:</b> Powered by <b>Nile</b>, the open-source Amazon Games client, connected to your Amazon account.' },
     { id:'luna', name:'Amazon Luna', sub:'Cloud gaming', ready:true,

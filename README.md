@@ -11,7 +11,7 @@
 <p><em>Versione stabile: <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">v4.0.41-Jupiter</a> · 22 novembre 2026 · <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">Scarica il pacchetto</a></em></p>
 <h3>Cosa sa fare, in parole semplici</h3>
 <ul>
-<li><strong>Una libreria sola per tutto</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games (con Nile), Amazon Luna, console classiche e altri launcher nella stessa schermata.</li>
+<li><strong>Una libreria sola per tutto</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games, Amazon Luna, console classiche e altri launcher nella stessa schermata.</li>
 <li><strong>Fatto per il controller</strong> — interfaccia in stile Big Picture, navigabile interamente con il gamepad, con tastiera virtuale. Interfaccia in italiano e inglese.</li>
 <li><strong>Parte in un lampo, anche su HDD</strong> — precaricamento intelligente che impara da ogni gioco: dal lancio al menu in ~22 secondi, contro i 110–120 a freddo (misurato con Death Stranding e Bioshock 2).</li>
 <li><strong>Metti in pausa, non chiudere</strong> — i giochi vengono congelati in spazi separati e riprendono da dove eri.</li>
@@ -24,7 +24,7 @@
 <h3>Da sapere</h3>
 <ul>
 <li>Grazie all'architettura a plugin non è difficile integrare altri launcher: Battle.net e Rockstar Launcher potrebbero arrivare nel prossimo futuro.</li>
-<li>L'autenticazione a GOG, Epic e Amazon, tramite lgogdownloader, Legendary e Nile, avviene dal terminale, perché un frontend grafico non è ancora disponibile.</li>
+<li>L'autenticazione a GOG, Epic e Amazon avviene dal terminale, perché un frontend grafico non è ancora disponibile.</li>
 <li>Alcune funzioni richiedono servizi esterni: per lo scraping di informazioni e copertine dei giochi installati, il backup su Google Drive e l'uso di AI proprietarie devi registrarti ai rispettivi servizi di terzi e ottenere i token di autenticazione per usare le loro API.</li>
 <li>Il precaricamento impara dai giochi lanciati dalla Dashboard.</li>
 <li>Richiede Linux.</li>
@@ -39,7 +39,7 @@
 <p><em>Stable release: <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">v4.0.41-Jupiter</a> · 22 November 2026 · <a href="https://github.com/dabag02/x-launcher/releases/tag/v4.0.41-Jupiter">Download the package</a></em></p>
 <h3>What it does, in plain English</h3>
 <ul>
-<li><strong>One library for everything</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games (with Nile), Amazon Luna, classic consoles and other launchers, all in the same screen.</li>
+<li><strong>One library for everything</strong> — Steam, GOG, Epic, EA App, Ubisoft Connect, Amazon Games, Amazon Luna, classic consoles and other launchers, all in the same screen.</li>
 <li><strong>Built for the controller</strong> — Big Picture-style interface, fully navigable with a gamepad, with a virtual keyboard when you need to type. Interface in English and Italian.</li>
 <li><strong>Launches in a flash, even on an HDD</strong> — smart pre-loading that learns from each game: from launch to the main menu in ~22 seconds, versus 110–120 seconds cold (measured with Death Stranding and BioShock 2).</li>
 <li><strong>Pause it, don’t close it</strong> — games are frozen in separate spaces and resume right where you left them.</li>
@@ -52,7 +52,7 @@
 <h3>Good to know</h3>
 <ul>
 <li>Thanks to the plugin architecture, integrating other launchers isn't hard: Battle.net and Rockstar Launcher could arrive in the near future.</li>
-<li>Signing in to GOG, Epic and Amazon, through lgogdownloader, Legendary and Nile, happens in the terminal, because a graphical frontend isn't available yet.</li>
+<li>Signing in to GOG, Epic and Amazon happens in the terminal, because a graphical frontend isn't available yet.</li>
 <li>Some features need external services: for scraping information and cover art for your installed games, Google Drive backups and proprietary AI services, you’ll need to register with the respective third-party services and get authentication tokens to use their APIs.</li>
 <li>Pre-loading learns from games launched from the Dashboard.</li>
 <li>Requires Linux.</li>
