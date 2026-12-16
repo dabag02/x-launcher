@@ -105,18 +105,15 @@ Solo per sessioni o funzioni specifiche.
 
 FSR non richiede alcuna installazione separata: è una capacità di Wine >= 7.x.
 
-### Avvio in locale
+### Installazione e avvio
 
 ```bash
 ./setup-linux.sh
-npm run dev
+./build.sh compile
+sudo ./install.sh
 ```
 
-Build di produzione:
-
-```bash
-npm run build && npm start
-```
+`./setup-linux.sh` prepara il sistema, `./build.sh compile` compila la dashboard e `sudo ./install.sh` la installa sul sistema (è richiesta la password di amministratore). Poi accedi agli store (per il momento solo da terminale) e sincronizza le tue librerie di giochi. Dettagli in [`INSTALL.md`](INSTALL.md).
 
 ---
 
@@ -164,15 +161,12 @@ Only for specific sessions or features.
 
 FSR needs no separate installation: it is a capability of Wine >= 7.x.
 
-### Run locally
+### Install and run
 
 ```bash
 ./setup-linux.sh
-npm run dev
+./build.sh compile
+sudo ./install.sh
 ```
 
-Production build:
-
-```bash
-npm run build && npm start
-```
+`./setup-linux.sh` prepares your system, `./build.sh compile` builds the dashboard and `sudo ./install.sh` installs it on your system (administrator password required). Then sign in to your stores (from the terminal only, for now) and sync your game libraries. Details in [`INSTALL.en.md`](INSTALL.en.md).
